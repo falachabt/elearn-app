@@ -803,7 +803,7 @@ describe('revue de l’Examen terminé', () => {
     expect(screen.queryByText(t.exercice.grilleTienne)).toBeNull();
   });
 
-  it('maquette M-REV : onglets « Toutes / Mes erreurs » et option « Ta réponse » et coche sur la bonne réponse', async () => {
+  it('maquette M-REV : onglets « Toutes / Mes erreurs », pas de « Ta réponse » sur les options (retour de Benny), coche sur la bonne réponse', async () => {
     let e = await semer({ partie: 5, reponses: 0 });
     e = await repondreMini(e, 0, 100);
     e = await repondreMini(e, 1, 100);
@@ -817,7 +817,8 @@ describe('revue de l’Examen terminé', () => {
     await fireEvent.press(screen.getByText(t.revue.mesErreurs));
     expect(await screen.findByText(t.revue.position.replace('{{n}}', '2').replace('{{total}}', String(e.tentative.questions.length)))).toBeTruthy();
     // Une fois sur l'option, une fois dans la grille du corrigé.
-    expect(screen.getAllByText(t.revue.taReponse)).toHaveLength(2);
+    // Retour de Benny : « JUSTE » et « TA RÉPONSE » ne sont plus sur les options ; il reste l'étiquette de la carte de correction.
+    expect(screen.getAllByText(t.revue.taReponse)).toHaveLength(1);
     // L’option correcte n’a plus de libellé « Bonne réponse » : une coche dans sa pastille ; il ne reste que la ligne de la grille du corrigé.
     expect(screen.getAllByText(t.revue.bonneReponse)).toHaveLength(1);
     expect(screen.getAllByTestId('marque-bonne').length).toBeGreaterThan(0);

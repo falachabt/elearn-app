@@ -3344,6 +3344,8 @@ export const fr = {
       chargement: 'Calcul du bilan…',
     },
     revue: {
+      voirTout: 'Voir tout',
+      toutesQuestions: 'Toutes les questions',
       entete: 'Revue',
       toutes: 'Toutes',
       mesErreurs: 'Mes erreurs',

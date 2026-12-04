@@ -3343,6 +3343,8 @@ export const en: Textes = {
       chargement: 'Calculating the report…',
     },
     revue: {
+      voirTout: 'See all',
+      toutesQuestions: 'All questions',
       entete: 'Review',
       toutes: 'All',
       mesErreurs: 'My mistakes',

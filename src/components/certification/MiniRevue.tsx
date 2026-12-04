@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Onglets } from '../Onglets';
 
@@ -10,11 +10,14 @@ import { indicesGroupe } from '@/services/certification/groupes';
 import { effacerMini, lireMini } from '@/services/certification/miniTest';
 import type { FinTentative, ReponseEnvoyee, Tentative } from '@/services/certification/types';
 import { useTheme } from '@/theme/ThemeProvider';
-import { espace, typo } from '@/theme/theme';
+import { bord, cibleMin, espace, rayon, typo } from '@/theme/theme';
+import { Appui } from '../Appui';
+import type { StatutQuestion } from '@/services/certification/bilanMini';
 
 import { Bouton } from '../Bouton';
 import { Carte } from '../Carte';
 import { Ecran } from '../Ecran';
+import { Feuille } from '../Feuille';
 import { CarteCorrection } from './CarteCorrection';
 import { GrilleQuestions } from './GrilleQuestions';
 import { OngletsGroupe } from './OngletsGroupe';
@@ -42,6 +45,7 @@ export function MiniRevue({ lire = lireMini, retourFin = 'tests' }: Props = {}) 
   const [etat, setEtat] = useState<EtatAffiche | null | 'chargement'>('chargement');
   const [curseur, setCurseur] = useState(0);
   const [filtre, setFiltre] = useState<'toutes' | 'erreurs'>('toutes');
+  const [toutesOuvertes, setToutesOuvertes] = useState(false);
   const sortie = retourFin === 'resultat' ? '/certification/resultat' : '/tests';
 
   useEffect(() => {
@@ -102,7 +106,7 @@ export function MiniRevue({ lire = lireMini, retourFin = 'tests' }: Props = {}) 
       pied={<Bouton libelle={sansSuite ? t(retourFin === 'resultat' ? 'certification.revue.retourResultat' : 'certification.revue.terminer') : t('certification.revue.suivante')} onPress={suivante} retour />}
     >
       <Onglets valeurs={[{ valeur: 'toutes', libelle: t('certification.revue.toutes') }, { valeur: 'erreurs', libelle: t('certification.revue.mesErreurs') }]} valeur={filtre} onChange={changerFiltre} />
-      <GrilleQuestions statuts={statuts} actif={curseur} onChoisir={setCurseur} />
+      <BandeQuestions statuts={statuts} actif={curseur} onChoisir={setCurseur} onVoirTout={() => setToutesOuvertes(true)} />
       <QuestionExercice
         key={membres[0]?.id ?? question.id}
         question={question}
@@ -134,6 +138,39 @@ export function MiniRevue({ lire = lireMini, retourFin = 'tests' }: Props = {}) 
           piege={resultat.trap}
         />
       ) : null}
+      <Feuille ouverte={toutesOuvertes} onFermer={() => setToutesOuvertes(false)} titre={t('certification.revue.toutesQuestions')} actions={[]}>
+        <GrilleQuestions statuts={statuts} actif={curseur} onChoisir={(i) => { setCurseur(i); setToutesOuvertes(false); }} />
+      </Feuille>
     </Ecran>
+  );
+}
+
+/** Revue compacte (maquette validée) : sept questions autour de la courante sur une seule ligne, et « Voir tout » pour la grille complète. */
+function BandeQuestions({ statuts, actif, onChoisir, onVoirTout }: { statuts: StatutQuestion[]; actif: number; onChoisir: (i: number) => void; onVoirTout: () => void }) {
+  const { t } = useTraduction();
+  const { theme } = useTheme();
+  const total = statuts.length;
+  const debut = Math.max(0, Math.min(actif - 3, total - 7));
+  const indices = Array.from({ length: Math.min(7, total) }, (_, k) => debut + k);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: espace[2] }}>
+      {indices.map((i) => {
+        const statut = statuts[i]!;
+        const fond = statut === 'juste' ? theme.etat.succes : statut === 'faux' ? theme.etat.erreur : theme.fond.surface;
+        const selectionnee = i === actif;
+        return (
+          <Appui key={i} accessibilityRole="button" accessibilityLabel={t(`certification.examen.grille.${statut}`, { n: i + 1 })} accessibilityState={{ selected: selectionnee }} onPress={() => onChoisir(i)} decalage={0} rayon={rayon.s} style={{ flex: 1 }}>
+            <View style={{ height: cibleMin - 8, alignItems: 'center', justifyContent: 'center', borderRadius: rayon.s, backgroundColor: fond, borderWidth: selectionnee ? bord.epais : bord.normal, borderColor: theme.bord.fort }}>
+              <Text style={[typo.legende, { color: statut === 'sans' ? theme.texte.principal : theme.texte.surCouleur, fontWeight: '700' }]}>{i + 1}</Text>
+            </View>
+          </Appui>
+        );
+      })}
+      <Appui accessibilityRole="button" accessibilityLabel={t('certification.revue.voirTout')} onPress={onVoirTout} decalage={0} rayon={rayon.s}>
+        <View style={{ height: cibleMin - 8, paddingHorizontal: espace[2], justifyContent: 'center', borderRadius: rayon.s, borderWidth: bord.normal, borderColor: theme.bord.fort }}>
+          <Text style={[typo.legende, { color: theme.texte.principal, fontWeight: '700' }]}>{t('certification.revue.voirTout')}</Text>
+        </View>
+      </Appui>
+    </View>
   );
 }
