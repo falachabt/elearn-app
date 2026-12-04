@@ -123,7 +123,7 @@ describe('Listes collées des écrans TOEIC', () => {
     definirApi(creerApiFausse({ plan }).api);
     await monter(<MonPlan />);
     await fireEvent.press(await screen.findByLabelText(/^Semaine du /));
-    const jours = screen.getAllByRole('button').filter((b) => /1 étape$/.test(String(b.props.accessibilityLabel)));
+    const jours = screen.getAllByRole('button').filter((b) => /2 étapes$/.test(String(b.props.accessibilityLabel)));
     expect(jours).toHaveLength(3);
     expect(new Set(jours.map((j) => blocDe(j))).size).toBe(1);
     jours.forEach((j, i) => {
