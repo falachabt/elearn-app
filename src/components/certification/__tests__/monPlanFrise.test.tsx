@@ -119,7 +119,7 @@ describe('D3 · Mon plan en frise', () => {
   it('toucher une étape l ouvre, toucher un jour ouvre son détail, le bouton lance l étape en cours', async () => {
     installer({ plan: plan() });
     await monter(<MonPlan />);
-    await fireEvent.press(await screen.findByLabelText(/Étape a\./));
+    await fireEvent.press((await screen.findAllByLabelText(/Étape a\./))[0]!);
     expect(router.push).toHaveBeenCalledWith({ pathname: '/certification/notion/[id]', params: { id: 'n-a', source: 'liste' } });
     await fireEvent.press(screen.getByLabelText(new RegExp(`^${t.demain}\\.`)));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/certification/plan-jour', params: { jour: jourPlus(AUJ, 1) } });
@@ -163,9 +163,10 @@ describe('D3 · Mon plan en frise', () => {
     expect(await screen.findByText('Étape z1')).toBeTruthy();
     expect(screen.queryByText(t.couvertureLimitee.replace('{{pct}}', '78'))).toBeNull();
     expect(screen.queryByText('Étape z5')).toBeNull();
-    await fireEvent.press(screen.getByText(t.voirRestantes.replace('{{n}}', '3')));
+    // Chaque leçon reçoit sa pratique : 6 leçons et 6 pratiques, donc 12 étapes, dont 9 restantes après les 3 premières.
+    await fireEvent.press(screen.getByText(t.voirRestantes.replace('{{n}}', '9')));
     expect(screen.getByText('Étape z5')).toBeTruthy();
-    expect(screen.getAllByText('Étape y').length).toBeGreaterThan(1);
+    expect(screen.getAllByText(/Étape y/).length).toBeGreaterThan(1);
   });
 
   it('erreur : message et réessai quand même le calcul local est impossible', async () => {

@@ -142,3 +142,29 @@ export async function chargerPlanFrise(exam: string, repli: () => PlanFrise | Pr
   }
   return repli();
 }
+
+/**
+ * Chaque leçon du parcours est suivie de sa pratique sur la même notion (retour de Benny, 24 novembre). Le plan servi
+ * par le serveur n'a pas toujours cette étape : on la complète ici, et le quiz de leçon d'une notion déjà suivie de
+ * sa leçon disparaît (une seule étape d'entraînement, pas de doublon).
+ */
+export function completerPratiques(plan: PlanFrise, titrePratique: string): PlanFrise {
+  return {
+    ...plan,
+    jours: plan.jours.map((jour) => {
+      const etapes = jour.etapes;
+      const leconsDuJour = new Set(etapes.filter((e) => (e.type === 'decouverte' || e.type === 'rappel') && e.uniteId).map((e) => e.uniteId));
+      const pratiquesDuJour = new Set(etapes.filter((e) => e.type === 'pratique' && e.uniteId).map((e) => e.uniteId));
+      const sortie: EtapePlan[] = [];
+      for (const e of etapes) {
+        if (e.type === 'quiz_lecon' && e.uniteId && leconsDuJour.has(e.uniteId)) continue;
+        sortie.push(e);
+        if ((e.type === 'decouverte' || e.type === 'rappel') && e.uniteId && !pratiquesDuJour.has(e.uniteId)) {
+          pratiquesDuJour.add(e.uniteId);
+          sortie.push({ ...e, id: `${e.id}-pratique`, type: 'pratique', titre: `${titrePratique} · ${e.titre}`, minutes: null, etat: 'a_faire', faitLe: null, detail: null });
+        }
+      }
+      return { ...jour, etapes: sortie.map((e, position) => ({ ...e, position })) };
+    }),
+  };
+}

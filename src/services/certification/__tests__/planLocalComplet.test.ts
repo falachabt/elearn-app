@@ -1,4 +1,4 @@
-import { planLocalComplet } from '../monPlan';
+import { completerPratiques, planLocalComplet } from '../monPlan';
 import type { NotionListee } from '../types';
 
 const notion = (i: number, etat: NotionListee['etat'] = 'pas_commencee'): NotionListee => ({
@@ -59,5 +59,19 @@ describe('pratique après chaque leçon', () => {
       expect(etapes[i + 1]).toMatchObject({ type: 'pratique', uniteKind: 'notion', uniteId: l.uniteId });
       expect(etapes.filter((e) => e.uniteId === l.uniteId && e.type !== 'decouverte' && e.type !== 'rappel')).toHaveLength(1);
     }
+  });
+});
+
+describe('completerPratiques', () => {
+  it('ajoute la pratique après une leçon servie sans pratique, et retire le quiz de la même notion', async () => {
+    const base = { id: 'a', position: 0, uniteKind: 'notion', detail: null, minutes: null, etat: 'a_faire' as const, faitLe: null };
+    const plan = { dateExamen: null, couverture: null, local: false, jours: [{ jour: '2026-11-19', minutes: 0, jourTest: false, etapes: [
+      { ...base, id: 'l', type: 'decouverte' as const, uniteId: 'n1', titre: 'Textes' },
+      { ...base, id: 'q', type: 'quiz_lecon' as const, uniteId: 'n1', titre: 'Quiz · Textes' },
+      { ...base, id: 'm', type: 'mini_test' as const, uniteId: null, titre: 'Mini' },
+    ] }] };
+    const etapes = completerPratiques(plan, 'Pratique').jours[0]!.etapes;
+    expect(etapes.map((e) => e.type)).toEqual(['decouverte', 'pratique', 'mini_test']);
+    expect(etapes[1]).toMatchObject({ uniteId: 'n1', titre: 'Pratique · Textes' });
   });
 });
