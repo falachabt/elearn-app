@@ -11,13 +11,15 @@ type Etat = 'neutre' | 'choisie' | 'bonne' | 'fausse';
  * Choix de réponse. Corrigé, la lettre laisse place à une coche ou une croix dans un cadre plein plus foncé, à gauche
  * (maquette Figma) : la couleur n'est jamais le seul signal.
  */
-/** `motCorrection` : affiche « Juste » ou « Faux » en mots sous la réponse corrigée (correction TOEIC, jamais la couleur seule). */
-export function OptionReponse({ lettre, texte, etat = 'neutre', onPress, motCorrection = false }: { lettre: string; texte: string; etat?: Etat; onPress?: () => void; motCorrection?: boolean }) {
+/** `motCorrection` : affiche « Juste » ou « Faux » en mots sous la réponse corrigée (correction TOEIC, jamais la couleur seule). `mot` remplace ce libellé (revue : « Ta réponse », « Bonne réponse »). */
+export function OptionReponse({ lettre, texte, etat = 'neutre', onPress, motCorrection = false, mot }: { lettre: string; texte: string; etat?: Etat; onPress?: () => void; motCorrection?: boolean; mot?: string }) {
   const { theme } = useTheme();
   const { t } = useTraduction();
   const fond = etat === 'bonne' ? theme.etat.succesDoux : etat === 'fausse' ? theme.etat.erreurDoux : etat === 'choisie' ? theme.marque.douce : theme.fond.surface;
   const corrige = etat === 'bonne' || etat === 'fausse';
-  const plein = etat === 'bonne' ? theme.etat.succes : theme.etat.erreur;
+  // Option correcte : coche claire dans une pastille à fond vert foncé (retouche de novembre 2026), sans libellé « Bonne réponse ».
+  const plein = etat === 'bonne' ? theme.etat.succesPlein : theme.etat.erreur;
+  const encreMarque = etat === 'bonne' ? theme.etat.succesPleinTexte : theme.texte.surCouleur;
   return (
     <Pressable
       accessibilityRole="button"
@@ -35,7 +37,7 @@ export function OptionReponse({ lettre, texte, etat = 'neutre', onPress, motCorr
     >
       {corrige ? (
         <View testID={`marque-${etat}`} style={[styles.marque, { backgroundColor: plein, borderColor: theme.bord.fort }]}>
-          <Ionicons name={etat === 'bonne' ? 'checkmark' : 'close'} size={20} color={theme.texte.surCouleur} />
+          <Ionicons name={etat === 'bonne' ? 'checkmark' : 'close'} size={20} color={encreMarque} />
         </View>
       ) : (
         <View style={[styles.marque, { borderColor: theme.bord.fort }]}>
@@ -44,7 +46,7 @@ export function OptionReponse({ lettre, texte, etat = 'neutre', onPress, motCorr
       )}
       <View style={styles.texte}>
         <Text style={[typo.texte, { color: theme.texte.principal }]}>{texte}</Text>
-        {corrige && motCorrection ? <Text style={[typo.etiquette, { color: theme.texte.principal }]}>{t(etat === 'bonne' ? 'certification.exercice.juste' : 'certification.exercice.faux')}</Text> : null}
+        {corrige && motCorrection ? <Text style={[typo.etiquette, { color: theme.texte.principal }]}>{mot ?? t(etat === 'bonne' ? 'certification.exercice.juste' : 'certification.exercice.faux')}</Text> : null}
       </View>
     </Pressable>
   );

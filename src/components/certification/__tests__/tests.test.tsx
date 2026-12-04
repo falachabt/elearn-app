@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { fr } from '@/i18n/fr';
 import { suivre } from '@/services/analytics';
@@ -10,10 +10,12 @@ import { creerApiFausse } from '@/services/certification/__tests__/apiFausse';
 import { LIGNES_SEED } from '@/services/certification/__tests__/fixtures';
 import { JOUR } from '@/services/certification/__tests__/fixturesRevision';
 import { ecrireMini, lancerMini, lireMini, repondreMini, type EtatMini } from '@/services/certification/miniTest';
+import { lireDetail } from '@/services/certification/detailTentative';
 import { lireReglages } from '@/services/certification/reglages';
 import type { FinTentative, TentativeListee } from '@/services/certification/types';
 import { enregistrerProfil } from '@/services/profil';
 import { ForcerSombre, useTheme } from '@/theme/ThemeProvider';
+import { themes } from '@/theme/theme';
 
 import { BilanMini } from '../BilanMini';
 import { MiniRevue } from '../MiniRevue';
@@ -121,11 +123,11 @@ describe('T1 · onglet Tests', () => {
     // Le statut du mini-test précède son détail (maquette v33) : 8 bonnes réponses sur 10, pour la partie 5 comme pour le mixte.
     // La carte des minis par partie annonce les longueurs servies selon les parties (réglage du seed) : 10 ou 12.
     expect(await screen.findByText(`${t.tests.detailMiniPartiePlage.replace('{{min}}', '10').replace('{{max}}', '12')} · ${fr.credits.coutUn} hors Pass`)).toBeTruthy();
-    expect(screen.getAllByText(t.tests.statut.fait).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('8 sur 10').length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText(new RegExp(t.tests.statut.fait)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('8/10').length).toBeGreaterThan(0);
     expect(screen.getByText(`${t.tests.detailMiniMixte} · ${fr.credits.cout.replace('{{n}}', '2')} hors Pass`)).toBeTruthy();
-    expect(screen.getByText('650 à 730 sur 990')).toBeTruthy();
-    expect(screen.getByText('3')).toBeTruthy();
+    // La tuile de score (avec sa fourchette) est retirée : un seul score, calculé par nos règles, vit dans Statistiques.
+    expect(screen.queryByText('650 à 730 sur 990')).toBeNull();
     expect(suivre).toHaveBeenCalledWith('cert_tests_tab_viewed', {});
   });
 
@@ -133,7 +135,7 @@ describe('T1 · onglet Tests', () => {
     mockPass = true;
     await monter(<TestsToeic />);
     expect(await screen.findByText(t.tests.inclus)).toBeTruthy();
-    expect(screen.getAllByText(t.tests.statut.pasFait).length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText(new RegExp(t.tests.statut.pasFait)).length).toBeGreaterThan(0);
     expect(screen.getByText(t.tests.detailMiniPartiePlage.replace('{{min}}', '10').replace('{{max}}', '12'))).toBeTruthy();
   });
 
@@ -151,7 +153,6 @@ describe('T1 · onglet Tests', () => {
     installer({ tentatives: 'echec' });
     await monter(<TestsToeic />);
     expect(await screen.findByText(t.tests.choisir)).toBeTruthy();
-    expect(screen.getByText('–')).toBeTruthy();
     await fireEvent.press(screen.getByText(t.tests.choisir));
     expect(router.push).toHaveBeenCalledWith('/certification/mini');
   });
@@ -235,10 +236,13 @@ describe('T3 · reprise d’un test interrompu', () => {
 });
 
 describe('T2 · réglage d’un mini-test', () => {
-  it('le bouton attend un choix ; une partie 1 à 4 n’offre que 10 questions ; le coût suit la longueur', async () => {
+  it('le bouton reste actif sans choix et ouvre la feuille « Choisis une partie » ; une partie 1 à 4 n’offre que 10 questions ; le coût suit la longueur', async () => {
     await monter(<ReglageMini />);
     await screen.findByText(t.mini.commencer);
-    expect(screen.getByRole('button', { name: t.mini.commencer }).props.accessibilityState?.disabled ?? true).toBeTruthy();
+    expect(screen.getByRole('button', { name: t.mini.commencer }).props.accessibilityState?.disabled ?? false).toBeFalsy();
+    await fireEvent.press(screen.getByRole('button', { name: t.mini.commencer }));
+    expect(await screen.findByText(fr.certification.choixRequis.partieTitre)).toBeTruthy();
+    await fireEvent.press(screen.getByText(fr.certification.choixRequis.bouton));
     await fireEvent.press(screen.getByLabelText('Partie 2'));
     expect(screen.getByLabelText(t.mini.longueurLabel.replace('{{n}}', '20')).props.accessibilityState.disabled).toBe(true);
     expect(screen.getByText(fr.credits.coutUn)).toBeTruthy();
@@ -355,7 +359,7 @@ describe('T2 · réglage d’un mini-test', () => {
     await monter(<ReglageMini />);
     await fireEvent.press(await screen.findByLabelText('Partie 5'));
     await fireEvent.press(screen.getByText(t.mini.commencer));
-    expect(await screen.findByText(t.mini.compteTitre)).toBeTruthy();
+    expect(await screen.findByText(t.mini.compteFeuilleTitre)).toBeTruthy();
     await fireEvent.press(screen.getByText(t.mini.compteBouton));
     expect(router.push).toHaveBeenCalledWith('/compte/creer');
   });
@@ -598,6 +602,45 @@ describe('bilan des tests composés (définitions)', () => {
     expect(await lireMini()).toBeNull();
   });
 
+  it('maquette v34 : carte verte au nouveau meilleur score, « Refaire pour améliorer ma note » en première action', async () => {
+    await semerDef('reading', { kind: 'half_reading', estimated: true, score: 300, score_min: null, score_max: null }, 250);
+    await monter(<BilanMini />);
+    expect(await screen.findByText(t.tests.bilanDef.nouveau)).toBeTruthy();
+    expect(screen.getByText(t.tests.bilanDef.ancien.replace('{{score}}', '250'))).toBeTruthy();
+    const fond = StyleSheet.flatten(screen.getByTestId('bilan-carte').props.style).backgroundColor;
+    expect(fond).toBe(themes.light.marque.principale);
+    const boutons = screen.getAllByRole('button');
+    const ordre = [t.tests.detail.refaire, t.tests.detail.autre, t.tests.detail.voirNote, t.bilanMini.revoir, t.tests.bilanDef.retour];
+    const positions = ordre.map((libelle) => boutons.findIndex((b) => within(b).queryByText(libelle) !== null));
+    expect(positions.every((p: number) => p >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a: number, b: number) => a - b));
+  });
+
+  it('mini-test par partie : le compte de bonnes réponses porte « sur n » et la partie, carte blanche sous le meilleur', async () => {
+    await semerDef('mini', { kind: 'mini', estimated: false, score: null, score_min: null, score_max: null }, 8, { '5': { answered: 10, correct: 4 } });
+    await monter(<BilanMini />);
+    expect(await screen.findByText(t.tests.bilanDef.tentative)).toBeTruthy();
+    expect(screen.getByText(/Ton meilleur reste 8 sur [0-9]+/)).toBeTruthy();
+  });
+
+  it('le bilan garde sur l’appareil le détail de la tentative (« Par notion », « Questions ratées » de sa page)', async () => {
+    const e = await semer({ partie: 5, reponses: 0 });
+    const q = e.tentative.questions[0]!;
+    const fin: FinTentative = {
+      status: 'finished', attempt_id: e.tentative.attempt_id, replay: false, kind: 'mini', estimated: false, score: null, score_min: null, score_max: null,
+      per_part: { '5': { answered: 1, correct: 0 } },
+      results: [{ question_id: q.id, client_uuid: 'c1', correct: false, skipped: true, correct_index: 0, trap: null, notion: { id: 'n1', code: 'n1', title: 'Forme du mot', family: 'grammaire' }, notions: [], transcript: null, replay: false }],
+    };
+    await ecrireMini({ ...e, termine: true, definition: { id: 'def-1', kind: 'mini', meilleurAvant: null }, fin });
+    await monter(<BilanMini />);
+    await screen.findByText(t.tests.bilanDef.tentative, {}, { timeout: 3000 }).catch(() => null);
+    await waitFor(async () => {
+      const d = await lireDetail(e.tentative.attempt_id);
+      expect(d?.ratees[0]?.position).toBe(1);
+      expect(d?.notions[0]?.titre).toBe('Forme du mot');
+    });
+  });
+
   it('test complet : le détail montre les sept parties', async () => {
     const perPart = {
       '1': { answered: 6, correct: 5 }, '2': { answered: 25, correct: 19 }, '3': { answered: 39, correct: 28 },
@@ -724,7 +767,8 @@ describe('T6 · test complet « Bientôt »', () => {
   it('sans test listé, le lancement reste grisé ; pas de lien hors maquette', async () => {
     mockParams = { kind: 'full' };
     await monter(<TestBientot />);
-    expect(await screen.findByText(t.tests.completTexte)).toBeTruthy();
+    expect(await screen.findByText(t.tests.bientotTexte)).toBeTruthy();
+    expect(screen.getByText(t.tests.bientotSousTitre)).toBeTruthy();
     expect(screen.getByRole('button', { name: t.tests.bientotLancer }).props.accessibilityState?.disabled).toBe(true);
     expect(screen.queryByText('Faire un mini-test')).toBeNull();
   });
@@ -757,6 +801,29 @@ describe('revue de l’Examen terminé', () => {
     expect(await screen.findByText(t.revue.sansReponse)).toBeTruthy();
     expect(screen.getByText(t.revue.sansReponseAide.replace('{{n}}', '1'))).toBeTruthy();
     expect(screen.queryByText(t.exercice.grilleTienne)).toBeNull();
+  });
+
+  it('maquette M-REV : onglets « Toutes / Mes erreurs » et option « Ta réponse » et coche sur la bonne réponse', async () => {
+    let e = await semer({ partie: 5, reponses: 0 });
+    e = await repondreMini(e, 0, 100);
+    e = await repondreMini(e, 1, 100);
+    await ecrireMini({ ...e, termine: true });
+    await monter(<BilanMini />);
+    await fireEvent.press(await screen.findByText(t.bilanMini.revoir));
+    await monter(<MiniRevue />);
+    expect(await screen.findByRole('tab', { name: t.revue.toutes })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: t.revue.toutes }).props.accessibilityState.selected).toBe(true);
+    // « Mes erreurs » saute la question juste et va à la première erreur.
+    await fireEvent.press(screen.getByText(t.revue.mesErreurs));
+    expect(await screen.findByText(t.revue.position.replace('{{n}}', '2').replace('{{total}}', String(e.tentative.questions.length)))).toBeTruthy();
+    // Une fois sur l'option, une fois dans la grille du corrigé.
+    expect(screen.getAllByText(t.revue.taReponse)).toHaveLength(2);
+    // L’option correcte n’a plus de libellé « Bonne réponse » : une coche dans sa pastille ; il ne reste que la ligne de la grille du corrigé.
+    expect(screen.getAllByText(t.revue.bonneReponse)).toHaveLength(1);
+    expect(screen.getAllByTestId('marque-bonne').length).toBeGreaterThan(0);
+    // Suivante : la prochaine question fausse ou sans réponse (la 3), jamais la juste.
+    await fireEvent.press(screen.getByText(t.revue.suivante));
+    expect(await screen.findByText(t.revue.position.replace('{{n}}', '3').replace('{{total}}', String(e.tentative.questions.length)))).toBeTruthy();
   });
 
   it('sans test terminé : retour aux tests', async () => {

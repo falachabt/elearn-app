@@ -4,6 +4,7 @@
 # Le script du cours (video-cours/chaine-cours/scripts/<id>.json) doit déjà
 # être commité sur la branche choisie : c'est la seule étape manuelle.
 #
+# Lancement par lots : cours = "LOT:<index début>:<index fin exclu>" (voir jobs plan et lot en bas).
 # Deux jobs :
 #  1. voix    — les phrases sont réparties entre 4 machines en parallèle
 #               (chacune génère ses clips OmniVoice, modèle mis en cache).
@@ -18,6 +19,17 @@ on:
         description: "Identifiant du cours (ex. 5908)"
         required: true
         type: string
+      destination:
+        description: "test = R2 sous test-victoria/ sans inscription en base (défaut) ; prod = remplace les vidéos en ligne (après accord de Benny)"
+        required: false
+        default: test
+        type: choice
+        options: [test, prod]
+      etapes:
+        description: "Lots : étapes de diffusion OmniVoice (vide = défaut ; 16 = ~2x plus rapide, à valider à l'oreille)"
+        required: false
+        default: ""
+        type: string
 
 env:
   CHAINE_SUPABASE_URL: https://yhznbitjlzeslvudbsil.supabase.co
@@ -27,7 +39,7 @@ env:
 jobs:
   voix:
     name: Voix (partie ${{ matrix.partie }})
-    if: ${{ inputs.cours != 'INDEX' && !startsWith(inputs.cours, 'EXTRAIRE') }}
+    if: ${{ inputs.cours != 'INDEX' && inputs.cours != 'INSCRIRE' && !startsWith(inputs.cours, 'EXTRAIRE') && !startsWith(inputs.cours, 'LOT') }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -64,7 +76,7 @@ jobs:
 
   montage:
     name: Montage et rendu
-    if: ${{ inputs.cours != 'INDEX' && !startsWith(inputs.cours, 'EXTRAIRE') }}
+    if: ${{ inputs.cours != 'INDEX' && inputs.cours != 'INSCRIRE' && !startsWith(inputs.cours, 'EXTRAIRE') && !startsWith(inputs.cours, 'LOT') }}
     needs: voix
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -125,11 +137,12 @@ jobs:
           ENDPOINT: https://9ae82bfac632f6d0ed7b452940e13abd.r2.cloudflarestorage.com
         run: |
           COURS="${{ inputs.cours }}"
-          BASE="s3://elearn-videos/cours/$COURS"
+          if [ "${{ inputs.destination }}" = "prod" ]; then DOSSIER="cours"; else DOSSIER="test-victoria/cours"; fi
+          BASE="s3://elearn-videos/$DOSSIER/$COURS"
           cd video-cours/chaine-cours
-          python3 - "$COURS" <<'PYEOF'
+          python3 - "$COURS" "$DOSSIER" <<'PYEOF'
           import json, subprocess, sys, pathlib
-          cours = sys.argv[1]
+          cours, dossier = sys.argv[1], sys.argv[2]
           script = json.loads(pathlib.Path(f"scripts/{cours}.json").read_text())
           sorties = pathlib.Path(f"sorties/{cours}")
           parties = []
@@ -141,7 +154,7 @@ jobs:
               parties.append({"numero": numero, "duree_s": round(duree, 1)})
           meta = {"cours": int(cours), "titre": script["titre"], "matiere": script["matiere"],
                   "parties": parties,
-                  "url_base": f"https://pub-1b81b49f770447bf8dde7a2a284e2c98.r2.dev/cours/{cours}"}
+                  "url_base": f"https://pub-1b81b49f770447bf8dde7a2a284e2c98.r2.dev/{dossier}/{cours}"}
           (sorties / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
           print("meta.json :", meta)
           PYEOF
@@ -173,11 +186,23 @@ jobs:
             video-cours/chaine-cours/sorties/${{ inputs.cours }}/*-miniature.jpg
           retention-days: 14
 
+      - name: Inscrire la vidéo en base (sans migration)
+        # Après l'envoi R2 et la publication de l'artefact : un échec ici
+        # ne doit pas faire échouer le rendu, l'inscription se rattrape
+        # par un dispatch INSCRIRE (idempotent).
+        if: ${{ inputs.destination == 'prod' }}
+        continue-on-error: true
+        env:
+          CHAINE_SUPABASE_KEY: ${{ secrets.CHAINE_SUPABASE_SERVICE_KEY }}
+        run: |
+          cd video-cours/chaine-cours
+          python inscrire_videos.py --depuis-rendu ${{ inputs.cours }} && echo "INSCRIPTION: OK" || echo "INSCRIPTION: ECHEC"
+
   index:
     name: Reconstruire l'index R2
     if: ${{ inputs.cours == 'INDEX' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -224,3 +249,92 @@ jobs:
           name: lecons-${{ github.run_id }}
           path: video-cours/chaine-cours/sorties
           retention-days: 7
+
+  inscrire:
+    name: Inscrire les vidéos en base (sans migration)
+    if: ${{ inputs.cours == 'INSCRIRE' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Inscrire les vidéos des fichiers d'inscriptions
+        env:
+          # Écriture : clé service_role (le secret CHAINE_SUPABASE_KEY est en lecture seule)
+          CHAINE_SUPABASE_KEY: ${{ secrets.CHAINE_SUPABASE_SERVICE_KEY }}
+        run: |
+          cd video-cours/chaine-cours
+          python inscrire_videos.py inscriptions/*.json
+
+  # --- Lots (re-rendu en masse, voix de Victoria) : cours = "LOT:<début>:<fin exclue>" ---
+  plan:
+    name: Plan des lots
+    if: ${{ startsWith(inputs.cours, 'LOT') }}
+    runs-on: ubuntu-latest
+    outputs:
+      lots: ${{ steps.p.outputs.lots }}
+      gros: ${{ steps.p.outputs.gros }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          cd video-cours/chaine-cours
+          IFS=: read -r _ DEBUT FIN <<< "${{ inputs.cours }}"
+          python3 planifier_lots.py "${DEBUT:-0}" "$FIN" > plan.json
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          d = json.load(open("plan.json"))
+          print("lots=" + json.dumps(d["lots"]))
+          print("gros=" + ",".join(d["gros"]))
+          PY
+          python3 -c "import json;d=json.load(open('plan.json'));print(len(d['lots']),'lots,',len(d['gros']),'gros (à lancer avec Vidéo de cours)')"
+
+  lot:
+    name: ${{ matrix.lot.nom }} (${{ matrix.lot.minutes }} min estimées)
+    needs: plan
+    if: ${{ startsWith(inputs.cours, 'LOT') && needs.plan.outputs.lots != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        lot: ${{ fromJson(needs.plan.outputs.lots) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            video-cours/chaine-cours/requirements-voix.txt
+            video-cours/chaine-cours/requirements-rendu.txt
+      - name: Cache du modèle OmniVoice
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: omnivoice-k2-fsa-v1
+      - name: Cache Chromium (Playwright)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-1.64.1
+      - name: Installer dépendances, ffmpeg et Chromium
+        run: |
+          pip install -r video-cours/chaine-cours/requirements-voix.txt -r video-cours/chaine-cours/requirements-rendu.txt
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python -m playwright install --with-deps chromium
+      - name: Voix, rendu et envoi du lot
+        env:
+          HF_HUB_DISABLE_XET: "1"
+          CHAINE_SUPABASE_KEY: ${{ secrets.CHAINE_SUPABASE_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          CHAINE_ETAPES: ${{ inputs.etapes }}
+        run: |
+          export CHAINE_LIMITE=$(( $(date +%s) + 5*3600 + 40*60 ))
+          export CHAINE_CHROME="$(ls -d ~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome | head -1)"
+          cd video-cours/chaine-cours
+          python lancer.py lot "${{ matrix.lot.cours }}" "${{ inputs.destination }}"

@@ -1,6 +1,8 @@
 import type { CertApi } from '../api';
 import type { Examen, FinTentative, QuestionServie, ReponseEnvoyee, ResultatReponse, Tentative } from '../types';
+import type { DetailDeTentative } from '../detailTentative';
 import { LIGNES_SEED } from './fixtures';
+import type { PlanFrise } from '../planFrise';
 import type { DemarrageMini, EtatGains, MotCarnetServi, NotionFiche, Revision, ResultatGain, ResultatMot, SeanceServie, Stats, TentativeListee } from '../types';
 
 export const EXAMEN_TEST: Examen = {
@@ -85,7 +87,7 @@ export const STATS_VIDE = (periode: Stats['periode']): Stats => ({
 export type Appels = {
   demarrer: number; terminer: number; plans: unknown[]; envois: number; series: unknown[]; mots: string[]; explications: string[];
   notionsOuvertes: { id: string; secondes: number }[]; resultatsMots: ResultatMot[][]; seances: unknown[]; compositions: { minutes: number; eviter: number | null }[];
-  minis: { partie: number | null; longueur: number }[]; abandons: { id: string; raison: string }[]; gainsReclames: string[]; stats: number[];
+  minis: { partie: number | null; longueur: number }[]; abandons: { id: string; raison: string }[]; gainsReclames: string[]; stats: number[]; signalements: { question: string; type: string; uuid: string }[]; details: string[]; plansLus?: number; plansConstruits?: number;
 };
 
 /** API en mémoire : la bonne réponse est toujours l'option 0 ; les notions suivent la partie. */
@@ -96,12 +98,18 @@ export function creerApiFausse(options: {
   /** Tentatives relues par identifiant (`lireTentative`), par exemple le diagnostic terminé d'un compte reconnecté. */
   tentativeParId?: Record<string, Tentative>;
   abandon?: { rembourse: boolean };
+  /** Détail servi par `cert_attempt_detail`, par tentative ; 'echec' = erreur réseau ; absent = erreur (autre version du serveur). */
+  detailTentative?: Record<string, DetailDeTentative> | 'echec';
   /** Surcharges de réglages `cert_settings` (par clé), fusionnées dans les lignes du seed. */
   reglages?: Record<string, unknown>;
   /** Série : les questions servies partagent un même groupe (conversation ou texte), comme les parties 3, 4, 6 et 7. */
   groupeSerie?: boolean;
+  /** Plan servi par `cert_plan_get` : absent = pas encore construit (null), 'echec' = erreur réseau. */
+  plan?: PlanFrise | 'echec' | null;
+  /** Plan renvoyé par `cert_plan_build` quand `plan` est absent. */
+  planConstruit?: PlanFrise | null;
 } = {}) {
-  const appels: Appels = { demarrer: 0, terminer: 0, plans: [], envois: 0, series: [], mots: [], explications: [], notionsOuvertes: [], resultatsMots: [], seances: [], compositions: [], minis: [], abandons: [], gainsReclames: [], stats: [] };
+  const appels: Appels = { demarrer: 0, terminer: 0, plans: [], envois: 0, series: [], mots: [], explications: [], notionsOuvertes: [], resultatsMots: [], seances: [], compositions: [], minis: [], abandons: [], gainsReclames: [], stats: [], signalements: [], details: [] };
   const minis = new Map<string, { part: number | null; length: number; questions: QuestionServie[] }>();
   let echecs = options.echecsTerminer ?? 0;
   let echecsEnvoi = options.echecsEnvoi ?? 0;
@@ -203,6 +211,16 @@ export function creerApiFausse(options: {
     async motsARevoir() {
       return options.mots ?? { total: 0, theme: null };
     },
+    async lirePlanFormation() {
+      appels.plansLus = (appels.plansLus ?? 0) + 1;
+      if (options.plan === 'echec') throw new Error('réseau');
+      return options.plan ?? null;
+    },
+    async construirePlanFormation() {
+      appels.plansConstruits = (appels.plansConstruits ?? 0) + 1;
+      if (options.plan === 'echec') throw new Error('réseau');
+      return options.planConstruit ?? null;
+    },
     async lireRevision() {
       if (options.revision === 'echec') throw new Error('réseau');
       return options.revision ?? { notions: [], parties: [] };
@@ -263,6 +281,12 @@ export function creerApiFausse(options: {
       if (!m) throw new Error('tentative introuvable');
       return { attempt_id: id, kind: 'mini', part: m.part, length: m.questions.length, status: 'in_progress', started_at: new Date().toISOString(), credits_spent: 1, questions: m.questions, replay: false };
     },
+    async lireDetailTentative(id) {
+      appels.details.push(id);
+      const d = options.detailTentative;
+      if (!d || d === 'echec' || !d[id]) throw new Error('détail indisponible');
+      return d[id]!;
+    },
     async abandonnerTentative(id, raison) {
       appels.abandons.push({ id, raison });
       return { statut: 'abandoned', rembourse: options.abandon?.rembourse ?? false, solde: 12 };
@@ -290,6 +314,9 @@ export function creerApiFausse(options: {
     async reclamerGain(code) {
       appels.gainsReclames.push(code);
       return options.reclamation ?? { status: 'granted', montant: 2, gagneSemaine: 2, plafond: 15 };
+    },
+    async signalerErreur(question, type, uuid) {
+      appels.signalements.push({ question, type, uuid });
     },
   };
   return { api, appels, questions };

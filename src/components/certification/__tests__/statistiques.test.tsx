@@ -8,7 +8,7 @@ import { definirApi } from '@/services/certification/api';
 import { creerApiFausse, STATS_VIDE } from '@/services/certification/__tests__/apiFausse';
 import { JOUR } from '@/services/certification/__tests__/fixturesRevision';
 import { definirDernierContactPourTest } from '@/services/connectivite';
-import type { EtatGains, Stats } from '@/services/certification/types';
+import type { EtatGains, Stats, TentativeListee } from '@/services/certification/types';
 import { enregistrerProfil } from '@/services/profil';
 
 import { GagnerToeic } from '../GagnerToeic';
@@ -49,8 +49,10 @@ const STATS_OK = (periode: Stats['periode'] = 7): Stats => ({
 });
 
 let fausse: ReturnType<typeof creerApiFausse>;
+// Un diagnostic terminé par défaut : le score estimé ne s'affiche qu'à cette condition.
+const DIAGNOSTIC: TentativeListee = { id: 'diag', kind: 'diagnostic', part: null, length: 20, status: 'finished', score: 745, scoreMin: 700, scoreMax: 790, startedAt: '2026-10-01T10:00:00Z', finishedAt: '2026-10-01T10:30:00Z', perPart: null, timePerPart: null, creditsSpent: 0, refunded: false, questions: [] };
 const installer = (options: Parameters<typeof creerApiFausse>[0] = {}) => {
-  fausse = creerApiFausse(options);
+  fausse = creerApiFausse({ tentatives: [DIAGNOSTIC], ...options });
   definirApi(fausse.api);
 };
 
@@ -87,15 +89,36 @@ describe('ST1 · Statistiques', () => {
     expect(screen.getByText(t.stats.serie.replace('{{n}}', '3'))).toBeTruthy();
     expect(screen.getByText('5')).toBeTruthy();
     expect(screen.getByLabelText(t.stats.graphique)).toBeTruthy();
-    expect(suivre).toHaveBeenCalledWith('cert_stats_viewed', { periode: 's7' });
+    expect(suivre).toHaveBeenCalledWith('cert_stats_viewed', { periode: 's0' });
     expect(suivre).toHaveBeenCalledWith('cert_mastery_viewed', { ecran: 'statistiques' });
+  });
+
+  it('« Tout » est l’onglet choisi par défaut (maquette v34)', async () => {
+    await monter(<StatistiquesToeic />);
+    await screen.findByText('690');
+    expect(screen.getByRole('tab', { name: t.stats.periodes.s0 }).props.accessibilityState.selected).toBe(true);
+    expect(screen.getByRole('tab', { name: t.stats.periodes.s7 }).props.accessibilityState.selected).toBe(false);
+    expect(fausse.appels.stats).toEqual([0]);
+  });
+
+  it('« Maîtrise de la catégorie » : une barre par famille quand la révision a des notions, rien sinon', async () => {
+    const notions = [
+      { id: 'n1', code: 'n1', titre: 'Présent continu', famille: 'grammaire', parties: [5], dureeMin: 3, fiche: true, reponses: 4, reussies: 4, etat: 'acquise', derniereOuverture: '2026-10-01' },
+      { id: 'n2', code: 'n2', titre: 'Faux ami', famille: 'piege', parties: [5], dureeMin: 3, fiche: true, reponses: 0, reussies: 0, etat: 'pas_commencee', derniereOuverture: null },
+    ] as never;
+    installer({ stats: STATS_OK(), revision: { notions, parties: [] } as never });
+    await monter(<StatistiquesToeic />);
+    await screen.findByText('690');
+    expect(await screen.findByText(t.stats.parCategorie)).toBeTruthy();
+    expect(screen.getByLabelText(t.stats.categorie.replace('{{famille}}', fr.certification.cours.familles.grammaire).replace('{{n}}', '100'))).toBeTruthy();
+    expect(screen.getByLabelText(t.stats.categorie.replace('{{famille}}', fr.certification.cours.familles.piege).replace('{{n}}', '0'))).toBeTruthy();
   });
 
   it('change de période : un seul appel par période et un évènement', async () => {
     await monter(<StatistiquesToeic />);
     await screen.findByText('690');
     await fireEvent.press(screen.getByText(t.stats.periodes.s30));
-    await waitFor(() => expect(fausse.appels.stats).toEqual([7, 30]));
+    await waitFor(() => expect(fausse.appels.stats).toEqual([0, 30]));
     expect(suivre).toHaveBeenCalledWith('cert_stats_period_changed', { periode: 's30' });
     await waitFor(() => expect(suivre).toHaveBeenCalledWith('cert_stats_viewed', { periode: 's30' }));
   });
@@ -169,16 +192,23 @@ describe('ST1 · Statistiques', () => {
 });
 
 describe('Rapport hebdomadaire TOEIC', () => {
-  it('utilise les données serveur des 7 derniers jours et ouvre les statistiques détaillées', async () => {
+  it('utilise les données serveur des 7 derniers jours : quatre cartes, un seul score, puis les statistiques détaillées', async () => {
     await monter(<RecapSemaineToeic />);
     expect(await screen.findByText(t.recapSemaine.entete)).toBeTruthy();
-    expect(screen.getByText('690')).toBeTruthy();
-    expect(screen.getByText(t.recapSemaine.reponsesAide.replace('{{n}}', '84'))).toBeTruthy();
-    expect(screen.getByText(t.recapSemaine.seancesAide.replace('{{n}}', '6').replace('{{min}}', '95'))).toBeTruthy();
-    expect(screen.getByText(t.stats.lectureAide.replace('{{min}}', '22'))).toBeTruthy();
+    // Carte 1 : le score en UN chiffre, jamais de fourchette.
+    expect(await screen.findByText('690')).toBeTruthy();
+    expect(screen.queryByText(/à 730/)).toBeNull();
+    await fireEvent.press(screen.getByText(t.recapSemaine.suivant));
+    // Carte 2 : jours actifs.
     expect(screen.getByText(t.stats.jours.replace('{{n}}', '4'))).toBeTruthy();
+    await fireEvent.press(screen.getByText(t.recapSemaine.suivant));
+    // Carte 3 : activité.
+    expect(screen.getByText('84')).toBeTruthy();
+    expect(screen.getByText(t.recapSemaine.minutes.replace('{{n}}', '22'))).toBeTruthy();
     expect(fausse.appels.stats).toEqual([7]);
-
+    await fireEvent.press(screen.getByText(t.recapSemaine.suivant));
+    // Carte 4 : partie fragile, puis les statistiques.
+    expect(screen.getByText(t.recapSemaine.partieFragile)).toBeTruthy();
     await fireEvent.press(screen.getByText(t.recapSemaine.toutesStats));
     expect(router.push).toHaveBeenCalledWith('/statistiques');
   });
