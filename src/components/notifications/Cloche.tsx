@@ -43,7 +43,8 @@ export function Cloche({ pourInvite = false }: { pourInvite?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  zone: { flexShrink: 0 },
+  // Marge intérieure : le badge à cheval sur le coin reste dans la zone de l'en-tête (il était rogné par le bord haut).
+  zone: { flexShrink: 0, marginTop: 6, marginRight: 6 },
   relatif: { position: 'relative' },
   // Mêmes marges et bordure que la pastille éclair (CompteurCredits) pour une hauteur identique.
   cloche: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: espace[3], paddingVertical: espace[2], borderWidth: bord.normal, borderRadius: rayon.s },

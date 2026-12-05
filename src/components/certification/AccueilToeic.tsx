@@ -7,7 +7,7 @@ import { useTraduction } from '@/i18n/useTraduction';
 import { suivre } from '@/services/analytics';
 import { lireProfil, type Profil } from '@/services/profil';
 import { chargerAccueil, type DonneesAccueil } from '@/services/certification/accueil';
-import { chargerPageStats } from '@/services/certification/stats';
+import { chargerScoreMoyen } from '@/services/certification/scoreMoyen';
 import { useTheme } from '@/theme/ThemeProvider';
 import { bord, espace, rayon, typo } from '@/theme/theme';
 
@@ -30,7 +30,7 @@ export function AccueilToeic() {
   const { t } = useTraduction();
   const { etat, recharger } = useChargement(chargerAccueil);
   // Le cercle lit le même score que l'écran Statistiques (période « Tout »), pas le score du diagnostic.
-  const statistiques = useChargement(chargerScoreAccueil);
+  const statistiques = useChargement(chargerScoreMoyen);
   const frise = useFrise();
   // Chip changeur de profil en haut à gauche, comme sur les accueils élève et concours
   // (demande de Benny du 25/10/2026) : le profil local donne le libellé (l'examen en cours).
@@ -89,13 +89,6 @@ export function AccueilToeic() {
 function dateLongue(jour: string, langue: string): string {
   const [a, m, j] = jour.split('-').map(Number);
   return new Date(a!, m! - 1, j!).toLocaleDateString(langue === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
-/** Score estimé de la page Statistiques (période « Tout »), plafonné à l'échelle de l'examen ; `null` sans estimation. */
-async function chargerScoreAccueil(): Promise<number | null> {
-  const r = await chargerPageStats(0);
-  const valeur = r.stats.score?.valeur ?? null;
-  return valeur === null ? null : Math.min(valeur, r.scoreMax);
 }
 
 function Contenu({ d, recharger, frise, score }: { d: DonneesAccueil; recharger: () => void; frise: ReturnType<typeof useFrise>; score: number | null }) {

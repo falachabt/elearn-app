@@ -58,7 +58,7 @@ export function planFriseLocale(plan: PlanFormation, dateTest: Jour | null, aujo
 }
 
 /** Titres des étapes de test (libellés déjà traduits par l'appelant). */
-export type TitresEtapes = { mini: string; demi: string; mixte: string; complet: string; quiz: string; pratique: string };
+export type TitresEtapes = { mini: string; demi: string; mixte: string; complet: string; quiz: string; pratique: string; /** Séance de mots ratés (carnet), prévue les jours de leçons. */ mots?: string };
 
 /**
  * Motif d'une semaine (7 jours à partir d'aujourd'hui), sans répétition d'un jour à l'autre :
@@ -95,6 +95,8 @@ export function planLocalComplet(notions: NotionListee[], dateTest: Jour | null,
         // Une seule étape d'entraînement après la vidéo : s'entraîner sur cette notion précise (pas de doublon).
         ajouter({ type: 'pratique', uniteKind: 'notion', uniteId: notion.id, titre: `${titres.pratique} · ${notion.titre}`, minutes: null });
       }
+      // Séance de mots : rappelle les mots ratés (carnet), elle s'ouvre sur ce qui est à revoir ce jour-là.
+      if (titres.mots) ajouter({ type: 'rappel', uniteKind: 'words', uniteId: null, titre: titres.mots, minutes: null });
     };
     const testMoyen = () => {
       const mixte = semaineTest % 2 === 1;
