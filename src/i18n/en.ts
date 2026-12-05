@@ -3094,7 +3094,7 @@ export const en: Textes = {
       bilanDef: {
         nouveau: 'New best score',
         premier: 'First score',
-        ancien: 'previous best {{score}}',
+        ancien: 'Previous best: {{score}}',
         tentative: 'Score for this attempt',
         reste: 'Your best stays {{score}} of {{max}}',
         resteSansMax: 'Your best stays {{score}}',

@@ -594,15 +594,15 @@ describe('bilan des tests composés (définitions)', () => {
     expect(await lireMini()).not.toBeNull();
   });
 
-  it('« Voir ma note et mes tentatives » est une sortie définitive : l’état est effacé', async () => {
-    await semerDef('reading', { kind: 'half_reading', estimated: true, score: 300, score_min: null, score_max: null });
+  it('fin de test : trois boutons au plus, « Voir ma note » et « Passer un autre test » ne sont plus sur l’écran (onglet Tests)', async () => {
+    await semerDef('reading', { kind: 'half_reading', estimated: true, score: 300, score_min: null, score_max: null }, 250);
     await monter(<BilanMini />);
-    await fireEvent.press(await screen.findByText(t.tests.detail.voirNote));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/certification/tentatives'));
-    expect(await lireMini()).toBeNull();
+    await screen.findByText(t.tests.bilanDef.nouveau);
+    expect(screen.queryByText(t.tests.detail.voirNote)).toBeNull();
+    expect(screen.queryByText(t.tests.detail.autre)).toBeNull();
   });
 
-  it('maquette v34 : carte verte au nouveau meilleur score, « Refaire pour améliorer ma note » en première action', async () => {
+  it('maquette v34 : carte verte au nouveau meilleur score, « Refaire pour améliorer ma note » en première action, record sur sa propre ligne', async () => {
     await semerDef('reading', { kind: 'half_reading', estimated: true, score: 300, score_min: null, score_max: null }, 250);
     await monter(<BilanMini />);
     expect(await screen.findByText(t.tests.bilanDef.nouveau)).toBeTruthy();
@@ -610,7 +610,7 @@ describe('bilan des tests composés (définitions)', () => {
     const fond = StyleSheet.flatten(screen.getByTestId('bilan-carte').props.style).backgroundColor;
     expect(fond).toBe(themes.light.marque.principale);
     const boutons = screen.getAllByRole('button');
-    const ordre = [t.tests.detail.refaire, t.tests.detail.autre, t.tests.detail.voirNote, t.bilanMini.revoir, t.tests.bilanDef.retour];
+    const ordre = [t.tests.detail.refaire, t.bilanMini.revoir, t.tests.bilanDef.retour];
     const positions = ordre.map((libelle) => boutons.findIndex((b) => within(b).queryByText(libelle) !== null));
     expect(positions.every((p: number) => p >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a: number, b: number) => a - b));
