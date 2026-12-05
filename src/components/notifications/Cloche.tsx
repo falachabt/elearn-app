@@ -43,12 +43,11 @@ export function Cloche({ pourInvite = false }: { pourInvite?: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  // Marge intérieure : le badge à cheval sur le coin reste dans la zone de l'en-tête (il était rogné par le bord haut).
   zone: { flexShrink: 0 },
   relatif: { position: 'relative' },
   // Mêmes marges et bordure que la pastille éclair (CompteurCredits) pour une hauteur identique.
   cloche: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: espace[3], paddingVertical: espace[2], borderWidth: bord.normal, borderRadius: rayon.s },
   // Petit badge à cheval sur le coin : il ne grandit pas la ligne.
-  pastille: { position: 'absolute', top: 0, right: 0, minWidth: 16, height: 16, paddingHorizontal: 3, borderRadius: rayon.pilule, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  pastille: { position: 'absolute', top: -6, right: -6, minWidth: 16, height: 16, paddingHorizontal: 3, borderRadius: rayon.pilule, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   nombre: { fontSize: 10, lineHeight: 12 },
 });
