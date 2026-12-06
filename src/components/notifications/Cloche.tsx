@@ -48,6 +48,7 @@ const styles = StyleSheet.create({
   // Mêmes marges et bordure que la pastille éclair (CompteurCredits) pour une hauteur identique.
   cloche: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: espace[3], paddingVertical: espace[2], borderWidth: bord.normal, borderRadius: rayon.s },
   // Petit badge à cheval sur le coin : il ne grandit pas la ligne.
-  pastille: { position: 'absolute', top: -6, right: -6, minWidth: 16, height: 16, paddingHorizontal: 3, borderRadius: rayon.pilule, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  // zIndex et elevation : la pastille passe au-dessus du bouton sur Android (sinon elle reste derrière).
+  pastille: { position: 'absolute', top: -6, right: -6, zIndex: 10, elevation: 10, minWidth: 16, height: 16, paddingHorizontal: 3, borderRadius: rayon.pilule, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   nombre: { fontSize: 10, lineHeight: 12 },
 });
