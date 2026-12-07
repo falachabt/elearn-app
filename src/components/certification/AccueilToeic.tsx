@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   colonne: { gap: 2 },
   anneauVide: { width: 96, height: 96, borderRadius: 48, borderWidth: bord.normal, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', padding: espace[2] },
   // marginLeft auto : la cloche et les crédits restent à droite, même quand l'en-tête est étroit (web).
-  barre: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espace[2], paddingTop: espace[3], paddingRight: espace[2] },
+  barre: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espace[2] },
   droite: { flexDirection: 'row', alignItems: 'center', gap: espace[2] },
   ligneBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: espace[2] },
   ligne: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: espace[2] },
