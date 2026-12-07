@@ -32,11 +32,7 @@ export function Cloche({ pourInvite = false }: { pourInvite?: boolean }) {
         <View style={[styles.cloche, { backgroundColor: theme.fond.surface, borderColor: theme.bord.fort }]}>
           <Bell size={14} strokeWidth={2.5} color={theme.texte.principal} />
         </View>
-        {nonLues > 0 ? (
-          <View testID="cloche-pastille" style={[styles.pastille, { backgroundColor: theme.etat.erreur, borderColor: theme.fond.surface }]}>
-            <Text style={[typo.etiquette, styles.nombre, { color: theme.texte.surCouleur }]}>{libellePastille(nonLues)}</Text>
-          </View>
-        ) : null}
+        {nonLues > 0 ? <View testID="cloche-pastille" style={[styles.point, { backgroundColor: theme.etat.erreur, borderColor: theme.fond.surface }]} /> : null}
       </View>
     </Appui>
   );
@@ -48,7 +44,6 @@ const styles = StyleSheet.create({
   // Mêmes marges et bordure que la pastille éclair (CompteurCredits) pour une hauteur identique.
   cloche: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: espace[3], paddingVertical: espace[2], borderWidth: bord.normal, borderRadius: rayon.s },
   // Petit badge à cheval sur le coin : il ne grandit pas la ligne.
-  // zIndex et elevation : la pastille passe au-dessus du bouton sur Android (sinon elle reste derrière).
-  pastille: { position: 'absolute', top: -6, right: -6, zIndex: 10, elevation: 10, minWidth: 16, height: 16, paddingHorizontal: 3, borderRadius: rayon.pilule, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  nombre: { fontSize: 10, lineHeight: 12 },
+  // Simple point (sans chiffre) quand il reste des notifications non lues ; zIndex et elevation pour rester au-dessus du bouton sur Android.
+  point: { position: 'absolute', top: -3, right: -3, zIndex: 10, elevation: 10, width: 12, height: 12, borderRadius: 6, borderWidth: 1.5 },
 });
