@@ -284,6 +284,8 @@ export const en: Textes = {
     reessayer: 'Try again',
     obligatoireTitre: 'Update required',
     obligatoireTexte: 'This version is no longer supported. Update to keep using Elearn Prepa.',
+    storeTitre: 'New version available',
+    storeTexte: 'A new version of Elearn Prepa is on the App Store. Update it to get the latest features.',
   },
   profilChoix: {
     titre: 'My profile',

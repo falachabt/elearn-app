@@ -176,4 +176,15 @@ describe('garde-fou module natif', () => {
     const source = fs.readFileSync(path.join(RACINE, 'services', 'connectivite.ts'), 'utf8');
     expect(source).toContain("requireOptionalNativeModule<ModuleReseau>('ExpoNetwork')");
   });
+
+  it('expo-in-app-updates est chargé paresseusement, jamais importé directement', () => {
+    // Mise à jour du store (feuille Google Play sur Android). Son point d'entrée appelle `requireNativeModule` au
+    // chargement : l'importer ferait planter au démarrage tout binaire qui ne l'embarque pas (3.2.0 et avant). Il n'est
+    // donc pas dans NATIFS_EMBARQUES, et le seul accès est `requireOptionalNativeModule('ExpoInAppUpdates')`.
+    const importateurs = fichiersSource(RACINE).filter((f) => /from\s+['"]expo-in-app-updates['"]|require\(\s*['"]expo-in-app-updates['"]\s*\)/.test(fs.readFileSync(f, 'utf8')));
+    expect(importateurs).toEqual([]);
+
+    const source = fs.readFileSync(path.join(RACINE, 'services', 'miseAJourStore.ts'), 'utf8');
+    expect(source).toContain("requireOptionalNativeModule<ModuleStore>('ExpoInAppUpdates')");
+  });
 });
