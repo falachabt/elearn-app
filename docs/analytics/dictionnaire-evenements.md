@@ -119,6 +119,7 @@ Jamais de nom, e-mail, numéro de téléphone ou contenu de question.
 | `display_setting_changed` | Thème ou taille du texte modifié | `{ theme?: 'clair' \| 'sombre' \| 'systeme'; taille?: number; mode?: 'auto' \| 'manuel' }` |
 | `settings_opened` | Paramètres ouverts | `{ source: 'moi' }` |
 | `contest_chosen` | Concours choisi | `{ filiere: string; concours: string }` |
+| `suggestion_sent` | Demande d'un concours ou d'une certification absent de la liste, envoyée (le texte saisi n'est jamais dans l'évènement) | `{ genre: 'concours' \| 'certification'; pays: string }` |
 | `mission_goal_set` | Objectif de mission réglé | `{ minutes: number \| null; questions: number; origine: 'fin_mission' \| 'parametres' }` |
 | `account_prompt_shown` | Invitation à créer un compte affichée (paiement, parent, rappel, question) | `{ raison: 'paiement' \| 'parent' \| 'rappel' \| 'question' }` |
 | `account_prompt_dismissed` | Invitation à créer un compte fermée | `{ raison: 'paiement' \| 'parent' \| 'rappel' \| 'question' }` |
@@ -194,13 +195,22 @@ Aucune donnée personnelle ni contenu de question : seulement des types, parties
 | `cert_exercise_answered` | Une question répondue ; `juste` est `null` quand la correction n'est pas montrée (diagnostic) | `{ type: string; partie: number; juste: boolean \| null }` |
 | `cert_why_missed` | Raison d'une erreur indiquée | `{ raison: string }` |
 | `cert_notion_opened` | Fiche de notion ouverte | `{ notion: string; source: string }` |
+| `cert_video_started` | Vidéo explicative d'une notion lancée (une fois par ouverture de la fiche) | `{ notion: string }` |
+| `cert_video_completed` | Vidéo explicative d'une notion regardée jusqu'au bout | `{ notion: string }` |
+| `cert_video_practice_clicked` | « M'entraîner sur cette notion » touché sur l'écran de fin de la vidéo | `{ notion: string }` |
+| `cert_video_replayed` | « Revoir la vidéo » touché sur l'écran de fin | `{ notion: string }` |
+| `course_video_completed` | Une partie de cours (secondaire, concours) est lue jusqu'au bout | `{ cours: string }` |
+| `course_video_end_quiz_clicked` | « Faire le quiz du cours » touché sur l'écran de fin | `{ cours: string }` |
+| `course_video_end_next_clicked` | « Partie suivante » touché sur l'écran de fin | `{ cours: string }` |
+| `course_video_replayed` | « Revoir la vidéo » touché sur l'écran de fin d'une partie | `{ cours: string }` |
+| `cert_notion_sheet_toggled` | Texte de la fiche déplié ou replié derrière la vidéo (« Lire la fiche ») | `{ notion: string; ouverte: boolean }` |
 | `cert_word_state_changed` | Un mot change de boîte | `{ mot: string; boite_avant: number; boite_apres: number }` |
 | `cert_session_started` | Séance du jour lancée | `{ composition: string }` |
 | `cert_session_completed` | Séance du jour terminée | `{ composition: string }` |
 | `cert_mastery_viewed` | Maîtrise par partie affichée | `{ ecran: string }` |
 | `cert_stats_viewed` | Statistiques ouvertes | `{ periode: string }` |
 | `cert_stats_period_changed` | Période des statistiques changée | `{ periode: string }` |
-| `cert_error_reported` | Erreur de contenu signalée | `{ type: string }` |
+| `cert_error_reported` | Erreur de contenu signalée (X2) ; `type` est le type serveur (`reponse`, `audio`, `autre`) | `{ type: string }` |
 | `cert_audio_error` | Audio indisponible | `{ ecran: string; code: string }` |
 | `cert_start_error` | Démarrage d'un test ou du diagnostic en échec | `{ ecran: string; etape: 'profil' \| 'appel' \| 'stockage' \| 'inconnue'; motif: string (message d'erreur, 80 caractères max, sans donnée personnelle); code: string (empreinte courte affichée à l'élève) }` |
 | `cert_offline_answer_queued` | Réponses mises en file hors ligne | `{ nb: number }` |

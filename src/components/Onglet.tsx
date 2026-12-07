@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Trophy } from 'lucide-react-native';
 import { forwardRef } from 'react';
 import { Pressable, StyleSheet, Text, View, type PressableProps } from 'react-native';
 
@@ -14,6 +15,8 @@ type Props = PressableProps & {
   iconeActive?: Icone;
   isFocused?: boolean; // fourni par TabTrigger
   central?: boolean;
+  /** Onglet Tests du profil TOEIC : rendu comme les autres onglets (alignement, taille, étiquette, état actif par la couleur), icône trophée gardée (retouche de novembre 2026). */
+  trophee?: boolean;
   /** Pastille de nouveautés (nombre) sur l'icône ; « 9+ » au-delà, rien à 0. */
   badge?: number;
 };
@@ -23,7 +26,7 @@ export const DEPASSEMENT_CENTRAL = 22;
 
 /** Un onglet de la barre. Le bouton Photo central, émeraude et rond, est l'action n° 1. Texte toujours visible. */
 export const Onglet = forwardRef<View, Props>(function Onglet(
-  { libelle, icone, iconeActive, isFocused, central, badge, ...reste },
+  { libelle, icone, iconeActive, isFocused, central, trophee, badge, ...reste },
   ref,
 ) {
   const { theme } = useTheme();
@@ -48,7 +51,7 @@ export const Onglet = forwardRef<View, Props>(function Onglet(
         </View>
       ) : (
         <View>
-          <Ionicons name={isFocused && iconeActive ? iconeActive : icone} size={24} color={couleur} />
+          {trophee ? <Trophy size={24} color={couleur} strokeWidth={2} /> : <Ionicons name={isFocused && iconeActive ? iconeActive : icone} size={24} color={couleur} />}
           {badge ? (
             <View testID="onglet-badge" style={[styles.badge, { backgroundColor: theme.etat.erreur, borderColor: theme.bord.fort }]}>
               <Text style={[typo.boutonPetit, styles.badgeTexte, { color: theme.texte.surCouleur }]}>{badge > 9 ? '9+' : String(badge)}</Text>

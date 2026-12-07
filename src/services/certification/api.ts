@@ -1,8 +1,11 @@
 import { getSupabase } from '../supabase';
 import type { LigneReglage } from './reglages';
 import { jourDe, type Jour } from './jours';
+import type { DetailDeTentative } from './detailTentative';
 import { titreAffiche } from './titre';
 import type { EtatMaitrise } from './certMaitrise';
+import type { TypeSignalement } from './signalement';
+import { lirePlanServeur, type PlanFrise } from './planFrise';
 import type { BlocServi, DefTest, DemarrageMini, ProgressionTest, TestFixe, TypeDefTest, TypeTestFixe, EtatGains, Examen, PeriodeStats, ResultatGain, Stats, TentativeListee, FinTentative, MotCarnetServi, MotsARevoir, NotionFiche, PlanEleve, QuestionServie, ReponseEnvoyee, ResultatMot, ResultatReponse, Revision, SeanceServie, Tentative } from './types';
 
 /**
@@ -35,6 +38,10 @@ export interface CertApi {
   acheterExplication?(questionId: string): Promise<ExplicationAchetee>;
   /** Mots du carnet en boîte 1 (« à revoir ») et leur thème le plus fréquent. */
   motsARevoir(): Promise<MotsARevoir>;
+  /** Plan de formation construit (D-42) ; `null` tant que le serveur n'en a pas construit. */
+  lirePlanFormation(exam: string): Promise<PlanFrise | null>;
+  /** Construit (ou recalcule, idempotent) le plan puis le renvoie ; `null` si rien n'est planifiable. */
+  construirePlanFormation(exam: string): Promise<PlanFrise | null>;
   /** Notions avec état (F3) et maîtrise des sept parties (F4) : C2, C3, C4. */
   lireRevision(exam: string, jourLocal: Jour): Promise<Revision>;
   /** Carnet de l'élève (F5) : tous les mots, le filtrage se fait sur l'appareil. */
@@ -63,6 +70,8 @@ export interface CertApi {
   lireTentative(tentativeId: string): Promise<Tentative>;
   /** Abandon : rembourse dans la fenêtre prévue par les réglages. */
   abandonnerTentative(tentativeId: string, raison: 'user' | 'expired'): Promise<{ statut: Tentative['status']; rembourse: boolean; solde: number | null }>;
+  /** Détail d'une tentative terminée (T7) : réussite par notion et questions ratées, lu au serveur (suit le compte). `questions` = identifiants du test, pour retrouver la position. */
+  lireDetailTentative(tentativeId: string, questions: string[]): Promise<DetailDeTentative>;
   /** Historique des tentatives (T4), plus récentes d'abord. */
   listerTentatives(exam: string): Promise<TentativeListee[]>;
   /** Suivi des tests faits (demi-tests, test complet) : statut, nombre, dernier et meilleur score (propriétaire seul ; un seul appel, tous examens confondus). */
@@ -72,6 +81,8 @@ export interface CertApi {
   /** Gains de crédits TOEIC (G1) et réclamation d'un gain. */
   lireGains(exam: string, jourLocal: Jour): Promise<EtatGains>;
   reclamerGain(code: string, exam: string, jourLocal: Jour): Promise<ResultatGain>;
+  /** X2 · Signaler une erreur sur une question. Idempotent par `clientUuid` (un envoi rejoué n'écrit rien de plus). */
+  signalerErreur(questionId: string, type: TypeSignalement, clientUuid: string): Promise<void>;
 }
 
 /**
@@ -99,9 +110,40 @@ function verifier<T>(res: { data: T | null; error: { message: string } | null })
   return res.data as T;
 }
 
+type DetailServeur = {
+  notions?: { notion_id: string; title: string; correct: number; total: number }[];
+  missed?: { question_id: string; part: number; number: number; notion_id: string | null }[];
+} | null;
+
+/** Traduit la réponse de `cert_attempt_detail` dans la forme du détail gardé sur l'appareil. */
+export function detailDepuisServeur(j: DetailServeur, questions: string[]): DetailDeTentative {
+  const notions = (j?.notions ?? []).map((n) => ({ id: n.notion_id, titre: titreAffiche(n.title), bonnes: n.correct, total: n.total }));
+  notions.sort((a, b) => a.bonnes / a.total - b.bonnes / b.total || a.titre.localeCompare(b.titre));
+  const titres = new Map(notions.map((n) => [n.id, n.titre]));
+  const ratees = (j?.missed ?? []).map((m) => {
+    const rang = questions.indexOf(m.question_id);
+    return {
+      id: m.question_id, position: rang >= 0 ? rang + 1 : m.number, part: m.part, notionId: m.notion_id,
+      notionTitre: m.notion_id ? titres.get(m.notion_id) ?? null : null, sansReponse: false,
+    };
+  });
+  ratees.sort((a, b) => a.position - b.position);
+  return { notions, ratees };
+}
+
 type Revisee = 'lireRevision' | 'lireCarnet' | 'composerSeance' | 'lireNotion' | 'ouvrirNotion' | 'envoyerResultatsMots' | 'terminerSeance';
-type Testee = 'demarrerMini' | 'listerTests' | 'demarrerTest' | 'listerDefsTests' | 'demarrerDefTest' | 'lireTentative' | 'abandonnerTentative' | 'listerTentatives' | 'lireProgressionTests' | 'lireStats' | 'lireGains' | 'reclamerGain';
+type Testee = 'demarrerMini' | 'listerTests' | 'demarrerTest' | 'listerDefsTests' | 'demarrerDefTest' | 'lireTentative' | 'lireDetailTentative' | 'abandonnerTentative' | 'listerTentatives' | 'lireProgressionTests' | 'lireStats' | 'lireGains' | 'reclamerGain' | 'signalerErreur';
 const baseServeur: Omit<CertApi, Revisee | Testee> = {
+  async lirePlanFormation(exam) {
+    const res = await rpcAuthentifie('cert_plan_get', { p_exam: exam });
+    return lirePlanServeur(verifier(res));
+  },
+  async construirePlanFormation(exam) {
+    const res = await rpcAuthentifie('cert_plan_build', { p_exam: exam });
+    verifier(res);
+    const lu = await rpcAuthentifie('cert_plan_get', { p_exam: exam });
+    return lirePlanServeur(verifier(lu));
+  },
   async listerExamens() {
     const res = await getSupabase().from('cert_exams').select('code,name,subtitle,duration_min,question_count,goal_steps,sec_per_question,sort').order('sort', { ascending: false });
     return verifier(res) as Examen[];
@@ -264,6 +306,10 @@ const testsServeur: Pick<CertApi, Testee> = {
     const j = verifier(res) as { status: Tentative['status']; refunded: boolean; balance?: number };
     return { statut: j.status, rembourse: !!j.refunded, solde: j.balance ?? null };
   },
+  lireDetailTentative: async (tentativeId, questions) => {
+    const res = await rpcAuthentifie('cert_attempt_detail', { p_attempt: tentativeId });
+    return detailDepuisServeur(verifier(res), questions);
+  },
   listerTentatives: async (exam) => {
     const res = await getSupabase()
       .from('cert_mock_attempts')
@@ -326,6 +372,10 @@ const testsServeur: Pick<CertApi, Testee> = {
     const res = await rpcAuthentifie('cert_claim_earn', { p_code: code, p_exam: exam, p_local_day: jourLocal });
     const j = verifier(res) as { status: ResultatGain['status']; amount?: number; weekly_total?: number; cap?: number };
     return { status: j.status, montant: j.amount, gagneSemaine: j.weekly_total, plafond: j.cap };
+  },
+  signalerErreur: async (questionId, type, clientUuid) => {
+    const res = await rpcAuthentifie('cert_report_error', { p_question: questionId, p_type: type, p_client_uuid: clientUuid });
+    verifier(res);
   },
 };
 

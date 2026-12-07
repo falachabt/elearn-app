@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useTraduction } from '@/i18n/useTraduction';
 import { suivre } from '@/services/analytics';
-import { chargerPageStats, PERIODES, type DonneesStats } from '@/services/certification/stats';
+import { chargerDecompte, chargerPageStats, chargerResumeTests, PERIODES, type DonneesStats } from '@/services/certification/stats';
 import type { PeriodeStats } from '@/services/certification/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { espace, typo } from '@/theme/theme';
@@ -16,7 +16,7 @@ import { Carte } from '../Carte';
 import { Ecran } from '../Ecran';
 import { Onglets } from '../Onglets';
 import { chargerCourbe, CourbeTests } from './CourbeTests';
-import { EncadrePointille, EnteteToeic, EtiquetteSection, LigneChoix, PastilleEtat, Squelette, Tuile } from './ui';
+import { BarreProgression, EncadrePointille, EnteteToeic, EtiquetteSection, LigneChoix, ListeChoix, PastilleEtat, Squelette, Tuile, TuilesCollees } from './ui';
 import { useChargement } from './useChargement';
 
 const cle = (p: PeriodeStats) => `s${p}` as 's7' | 's30' | 's0';
@@ -28,7 +28,7 @@ const cle = (p: PeriodeStats) => `s${p}` as 's7' | 's30' | 's0';
  */
 export function StatistiquesToeic() {
   const { t } = useTraduction();
-  const [periode, setPeriode] = useState<PeriodeStats>(7);
+  const [periode, setPeriode] = useState<PeriodeStats>(0);
   const lire = useCallback(() => chargerPageStats(periode), [periode]);
   const { etat, recharger } = useChargement(lire);
   const vue = useRef<PeriodeStats | null>(null);
@@ -66,7 +66,14 @@ function Contenu({ donnees }: { donnees: DonneesStats }) {
   const { theme } = useTheme();
   const { stats, depuisCopie } = donnees;
   const courbe = useChargement(chargerCourbe);
+  const decompte = useChargement(chargerDecompte);
+  const resume = useChargement(chargerResumeTests);
   const avecDiagnostic = courbe.etat.phase === 'ok' && courbe.etat.valeur.some((p) => p.type === 'diagnostic');
+  // Le score estimé ne s'affiche que s'il existe ET que le diagnostic est fait : sans diagnostic, « Pas encore de score » seul
+  // (jamais « 660 » à côté de « Pas encore »). Tant que l'historique charge, aucun chiffre n'est annoncé ; s'il est illisible,
+  // le chiffre du serveur reste. Jamais au-dessus de l'échelle de l'examen.
+  const diagnosticConnu = courbe.etat.phase === 'ok' ? avecDiagnostic : courbe.etat.phase === 'erreur';
+  const valeurScore = diagnosticConnu && (courbe.etat.phase !== 'ok' || avecDiagnostic) && stats.score && stats.score.valeur !== null ? Math.min(stats.score.valeur, donnees.scoreMax) : null;
   const copie = depuisCopie && stats.calculeLe ? t('certification.stats.horsLigne', { date: new Date(stats.calculeLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) }) : null;
   const masteryVue = useRef(false);
   const aDesParties = stats.status === 'ok' || stats.status === 'first_week';
@@ -108,13 +115,51 @@ function Contenu({ donnees }: { donnees: DonneesStats }) {
       <Carte style={{ gap: espace[2] }}>
         <Text style={[typo.etiquette, { color: theme.texte.secondaire }]}>{t('certification.stats.score')}</Text>
         <Text style={[typo.h1, { color: theme.texte.principal }]}>
-          {stats.score && stats.score.valeur !== null ? String(stats.score.valeur) : t('certification.historique.pasEncore')}
+          {valeurScore !== null ? String(valeurScore) : t('certification.historique.pasEncore')}
         </Text>
-        {tendance ? <Text style={[typo.texteFort, { color: theme.texte.principal }]}>{tendance}</Text> : null}
+        {valeurScore !== null && tendance ? <Text style={[typo.texteFort, { color: theme.texte.principal }]}>{tendance}</Text> : null}
         {courbe.etat.phase === 'ok' ? <CourbeTests points={courbe.etat.valeur} /> : null}
         <Text style={[typo.petit, { color: theme.texte.secondaire }]}>{t('certification.stats.mention')}</Text>
       </Carte>
+      <TuilesCollees
+        tuiles={[
+          {
+            cle: 'meilleur',
+            titre: resume.etat.phase === 'ok' && resume.etat.valeur?.meilleur ? t('certification.stats.sur', { valeur: resume.etat.valeur.meilleur.valeur, max: resume.etat.valeur.meilleur.max }) : t('certification.historique.pasEncore'),
+            aide: t('certification.stats.meilleurScore'),
+          },
+          {
+            cle: 'faits',
+            titre: resume.etat.phase === 'ok' && resume.etat.valeur ? t('certification.stats.faitsSur', { faits: resume.etat.valeur.faits, total: resume.etat.valeur.total }) : '–',
+            aide: t('certification.stats.testsFaits'),
+            onPress: () => router.push('/certification/historique' as never),
+          },
+        ]}
+      />
+      {decompte.etat.phase === 'ok' && decompte.etat.valeur ? (
+        <>
+          <TuilesCollees
+            tuiles={[
+              { cle: 'vus', titre: String(decompte.etat.valeur.vus), aide: t('certification.stats.vus') },
+              { cle: 'valides', titre: String(decompte.etat.valeur.valides), aide: t('certification.stats.valides') },
+              { cle: 'maitrises', titre: String(decompte.etat.valeur.maitrises), aide: t('certification.stats.maitrises') },
+              { cle: 'aRevoir', titre: String(decompte.etat.valeur.aRevoir), aide: t('certification.stats.aRevoir') },
+            ]}
+          />
+          <EtiquetteSection texte={t('certification.stats.parCategorie')} />
+          {decompte.etat.valeur.familles.map((f) => {
+            const libelle = t('certification.stats.categorie', { famille: t(`certification.cours.familles.${f.famille}`), n: f.pourcent });
+            return (
+              <View key={f.famille} style={styles.categorie}>
+                <Text style={[typo.texteFort, { color: theme.texte.principal }]}>{libelle}</Text>
+                <BarreProgression pourcent={f.pourcent} libelle={libelle} />
+              </View>
+            );
+          })}
+        </>
+      ) : null}
       <EtiquetteSection texte={t('certification.stats.maitrise')} />
+      <ListeChoix>
       {stats.parties.map((p) => (
         <LigneChoix
           key={p.partie}
@@ -125,30 +170,31 @@ function Contenu({ donnees }: { donnees: DonneesStats }) {
           onPress={() => router.push({ pathname: '/certification/partie', params: { n: String(p.partie) } } as never)}
         />
       ))}
+      </ListeChoix>
       <EtiquetteSection texte={t('certification.stats.temps')} />
+      <ListeChoix>
       <LigneChoix icone={Clock} titre={t('certification.stats.seances')} aide={t('certification.stats.seancesAide', { min: stats.minutesSeances })} />
       <LigneChoix icone={Clock} titre={t('certification.stats.lecture')} aide={t('certification.stats.lectureAide', { min: stats.minutesLecture })} />
+      </ListeChoix>
       <EtiquetteSection texte={t('certification.stats.regularite')} />
       <View style={styles.tuiles}>
         <Tuile titre={stats.joursSur7 === 1 ? t('certification.stats.joursUn') : t('certification.stats.jours', { n: stats.joursSur7 })} aide={stats.serieJours === 1 ? t('certification.stats.serieUn') : t('certification.stats.serie', { n: stats.serieJours })} />
       </View>
       <EtiquetteSection texte={t('certification.stats.mots')} />
-      <View style={styles.tuiles}>
-        {/* Deux compteurs seulement, comme la maquette (« Connu » non dessiné, E-49) : même largeur pour les deux. */}
-        <View style={styles.tuile}>
-          <Tuile titre={String(stats.mots.aRevoir)} aide={t('certification.stats.motsRevoir')} onPress={() => router.push({ pathname: '/reviser', params: { onglet: 'carnet' } } as never)} />
-        </View>
-        <View style={styles.tuile}>
-          <Tuile titre={String(stats.mots.enCours)} aide={t('certification.stats.motsProgres')} />
-        </View>
-      </View>
+      {/* Deux compteurs seulement, comme la maquette (« Connu » non dessiné, E-49) : même largeur pour les deux. */}
+      <TuilesCollees
+        tuiles={[
+          { cle: 'motsRevoir', titre: String(stats.mots.aRevoir), aide: t('certification.stats.motsRevoir'), onPress: () => router.push({ pathname: '/reviser', params: { onglet: 'carnet' } } as never) },
+          { cle: 'motsProgres', titre: String(stats.mots.enCours), aide: t('certification.stats.motsProgres') },
+        ]}
+      />
       <LigneChoix icone={History} titre={t('certification.stats.historique')} onPress={() => router.push('/certification/historique' as never)} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  groupe: { gap: espace[3] },
-  tuiles: { flexDirection: 'row', gap: espace[3] },
-  tuile: { flex: 1 },
+  groupe: { gap: espace[4] },
+  tuiles: { flexDirection: 'row', gap: espace[4] },
+  categorie: { gap: espace[2] },
 });

@@ -25,7 +25,7 @@ export function TransitionPartie({ precedente, partie, questions, onCommencer }:
   const { theme } = useTheme();
   const cle = partie as 1 | 2 | 3 | 4 | 5 | 6 | 7;
   return (
-    <Ecran
+    <Ecran piedBordure
       entete={<EnteteToeic titre={t('certification.examen.transition', { precedente, n: partie })} />}
       pied={<Bouton libelle={t('certification.consignes.commencer', { n: partie })} onPress={onCommencer} retour />}
     >
@@ -37,7 +37,7 @@ export function TransitionPartie({ precedente, partie, questions, onCommencer }:
         <Text style={[typo.texte, { color: theme.texte.principal }]}>
           {t(`certification.consignes.partie${cle}.texte` as 'certification.consignes.partie1.texte')}
         </Text>
-        <Text style={[typo.legende, { color: theme.texte.secondaire }]}>{t('certification.consignes.nombre', { n: questions })}</Text>
+        <Text style={[typo.legende, { color: theme.texte.secondaire }]}>{questions === 1 ? t('certification.consignes.nombreUne') : t('certification.consignes.nombre', { n: questions })}</Text>
       </View>
     </Ecran>
   );

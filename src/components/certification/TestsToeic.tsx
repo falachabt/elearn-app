@@ -9,8 +9,9 @@ import { suivre } from '@/services/analytics';
 import { minutesSecondes } from '@/services/certification/format';
 import { suiviDe, type SuiviTest } from '@/services/certification/suivi';
 import { abandonnerMini, longueursMiniServies, tempsRestantMs } from '@/services/certification/miniTest';
-import { chargerTests, derniereEstimation, testsFaits, type DonneesTests } from '@/services/certification/testsAccueil';
-import type { ProgressionTest } from '@/services/certification/types';
+import { chargerTests, type DonneesTests } from '@/services/certification/testsAccueil';
+import { avancement, scoreBorne } from '@/services/certification/listesTests';
+import type { ProgressionTest, TentativeListee } from '@/services/certification/types';
 import { useCredits } from '@/session/CreditsProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { bord, espace, rayon, typo } from '@/theme/theme';
@@ -21,8 +22,8 @@ import { Carte } from '../Carte';
 import { Ecran } from '../Ecran';
 import { Feuille } from '../Feuille';
 import { stylePartie } from './partiesStyle';
-import { BarreProgression, EnteteToeic, EtiquetteSection, LigneChoix, Squelette, Tuile } from './ui';
-import { CarteTest, type ProprietesCarteTest } from './CarteTest';
+import { BarreProgression, EnteteToeic, EtiquetteSection, LigneChoix, Squelette } from './ui';
+import { CarteTest, GroupeTests, type ProprietesCarteTest, type StatutCarteTest } from './CarteTest';
 import { useChargement } from './useChargement';
 
 /**
@@ -82,8 +83,6 @@ function Accueil({ donnees }: { donnees: DonneesTests }) {
   const total = donnees.reglages.objectifMax;
   const { theme, sombre } = useTheme();
   const minis = donnees.tentatives ?? [];
-  const suiviMiniPartie = suiviDe(minis.filter((x) => x.part !== null), 'mini');
-  const suiviMiniMixte = suiviDe(minis.filter((x) => x.part === null), 'mini');
   const progression = (kind: ProgressionTest['kind']) => donnees.progression?.find((p) => p.kind === kind);
   const pEcoute = progression('half_listening');
   const pLecture = progression('half_reading');
@@ -96,8 +95,6 @@ function Accueil({ donnees }: { donnees: DonneesTests }) {
   const detailMiniPartie = longueursMini.length > 1
     ? t('certification.tests.detailMiniPartiePlage', { min: longueursMini[0]!, max: longueursMini[longueursMini.length - 1]! })
     : t('certification.tests.detailMiniPartie', { n: longueursMini[0] ?? 10 });
-  const estimation = donnees.tentatives ? derniereEstimation(donnees.tentatives) : null;
-  const faits = donnees.tentatives ? testsFaits(donnees.tentatives) : null;
   const couleurs = stylePartie(theme, sombre);
 
   // Statut en mots (maquette v37) : jamais la couleur seule.
@@ -108,33 +105,48 @@ function Accueil({ donnees }: { donnees: DonneesTests }) {
     if (s === 'fait') return { statut: 'fait', libelleStatut: t('certification.tests.statut.fait') };
     return { statut: 'vide', libelleStatut: t('certification.tests.statut.pasFait') };
   };
-  const statutMini = (suivi: SuiviTest): Pick<ProprietesCarteTest, 'statut' | 'libelleStatut' | 'score'> => {
-    const derniere = suivi.derniere;
-    if (!derniere) return { statut: 'vide', libelleStatut: t('certification.tests.statut.pasFait') };
-    // Un mini-test se lit en bonnes réponses sur le nombre de questions (« 8 sur 10 »), pas en score exact.
-    const bonnes = Object.values(derniere.perPart ?? {}).reduce((somme, p) => somme + p.correct, 0);
-    return { statut: 'fait', libelleStatut: t('certification.tests.statut.fait'), score: `${bonnes} sur ${derniere.length}` };
+  const statutMini = (liste: TentativeListee[]): Pick<ProprietesCarteTest, 'statut' | 'libelleStatut' | 'score' | 'detail'> => {
+    const suivi: SuiviTest = suiviDe(liste, 'mini');
+    if (!suivi.derniere) return { statut: 'vide', libelleStatut: t('certification.tests.statut.pasFait') };
+    // Un mini-test se lit en bonnes réponses sur le nombre de questions (« 8 sur 10 », D-58) : le meilleur des tentatives terminées.
+    const finies = liste.filter((x) => x.status === 'finished' && x.kind === 'mini');
+    const lecture = finies.map((x) => ({ bonnes: Object.values(x.perPart ?? {}).reduce((somme, p) => somme + p.correct, 0), max: x.length }));
+    const meilleur = lecture.reduce((m, x) => (x.max > 0 && (m === null || x.bonnes / x.max > m.bonnes / m.max) ? x : m), null as { bonnes: number; max: number } | null);
+    return {
+      statut: 'fait',
+      libelleStatut: t('certification.tests.statut.fait'),
+      score: meilleur ? { valeur: Math.min(meilleur.bonnes, meilleur.max), max: meilleur.max } : undefined,
+      detail: t('certification.tests.listes.tentatives', { n: suivi.fois }),
+    };
   };
-  const scoreSur = (p: ProgressionTest | undefined, total: number) => (p?.meilleurScore !== null && p?.meilleurScore !== undefined ? `${p.meilleurScore} sur ${total}` : undefined);
+  // Bouton de la carte (maquette v34) : « Voir les tentatives » quand un test est fait, « Commencer » sinon.
+  const avecAction = <T extends { statut: StatutCarteTest }>(o: T) => ({ ...o, action: o.statut === 'fait' ? t('certification.tests.voirTentatives') : t('certification.tests.commencer') });
+  const scoreDemi = (kind: 'listening' | 'reading', p: ProgressionTest | undefined) => {
+    const s = scoreBorne(kind, p?.meilleurScore ?? null, 100, total);
+    return s ? { valeur: s.valeur, max: s.max } : undefined;
+  };
+  const scoreComplet = (p: ProgressionTest | undefined) => {
+    const s = scoreBorne('full', p?.meilleurScore ?? null, 0, total);
+    return s ? { valeur: s.valeur, max: s.max } : undefined;
+  };
+  const detailDemi = (p: ProgressionTest | undefined) => (p && p.tentatives > 0 ? t('certification.tests.listes.tentatives', { n: p.tentatives }) : undefined);
+  const defs = donnees.defs;
 
   return (
     <>
       <EtiquetteSection texte={t('certification.tests.etiquetteMini')} />
-      <CarteTest icone={Target} couleur={couleurs[1]!.couleur} titre={t('certification.tests.miniPartie')} sous={detail(detailMiniPartie, dixQ)} {...statutMini(suiviMiniPartie)} onPress={() => router.push('/certification/choix-partie' as never)} />
-      <CarteTest icone={Layers} couleur={couleurs[5]!.couleur} titre={t('certification.tests.miniMixte')} sous={detail(t('certification.tests.detailMiniMixte'), vingtQ)} {...statutMini(suiviMiniMixte)} onPress={() => router.push({ pathname: '/certification/liste-tests', params: { kind: 'mixed' } } as never)} />
+      <GroupeTests>
+      <CarteTest icone={Target} couleur={couleurs[1]!.couleur} titre={t('certification.tests.miniPartie')} sous={detail(detailMiniPartie, dixQ)} {...avecAction(statutMini(minis.filter((x) => x.part !== null)))} progression={avancement(defs?.mini) ?? undefined} onPress={() => router.push('/certification/choix-partie' as never)} />
+      <CarteTest icone={Layers} couleur={couleurs[5]!.couleur} titre={t('certification.tests.miniMixte')} sous={detail(t('certification.tests.detailMiniMixte'), vingtQ)} {...avecAction(statutMini(minis.filter((x) => x.part === null)))} progression={avancement(defs?.mixed) ?? undefined} onPress={() => router.push({ pathname: '/certification/liste-tests', params: { kind: 'mixed' } } as never)} />
+      </GroupeTests>
       <EtiquetteSection texte={t('certification.tests.etiquetteComplets')} />
-      <CarteTest icone={Headphones} couleur={couleurs[3]!.couleur} titre={t('certification.tests.demiEcoute')} sous={detail(t('certification.tests.detailDemi'), demiQ)} {...statutProgression(pEcoute)} score={scoreSur(pEcoute, total / 2)} onPress={() => router.push({ pathname: '/certification/liste-tests', params: { kind: 'listening' } } as never)} />
-      <CarteTest icone={BookOpen} couleur={couleurs[4]!.couleur} titre={t('certification.tests.demiLecture')} sous={detail(t('certification.tests.detailDemi'), demiQ)} {...statutProgression(pLecture)} score={scoreSur(pLecture, total / 2)} onPress={() => router.push({ pathname: '/certification/liste-tests', params: { kind: 'reading' } } as never)} />
-      <CarteTest icone={Trophy} couleur={theme.marque.forte} titre={t('certification.tests.complet')} sous={detail(t('certification.tests.detailComplet'), completQ)} {...statutProgression(pComplet)} score={scoreSur(pComplet, total)} onPress={() => router.push({ pathname: '/certification/liste-tests', params: { kind: 'full' } } as never)} />
+      <GroupeTests>
+      <CarteTest icone={Headphones} couleur={couleurs[3]!.couleur} titre={t('certification.tests.demiEcoute')} sous={detail(t('certification.tests.detailDemi'), demiQ)} {...avecAction(statutProgression(pEcoute))} score={scoreDemi('listening', pEcoute)} detail={detailDemi(pEcoute)} progression={avancement(defs?.listening) ?? undefined} onPress={() => router.push({ pathname: '/certification/liste-tests', params: { kind: 'listening' } } as never)} />
+      <CarteTest icone={BookOpen} couleur={couleurs[4]!.couleur} titre={t('certification.tests.demiLecture')} sous={detail(t('certification.tests.detailDemi'), demiQ)} {...avecAction(statutProgression(pLecture))} score={scoreDemi('reading', pLecture)} detail={detailDemi(pLecture)} progression={avancement(defs?.reading) ?? undefined} onPress={() => router.push({ pathname: '/certification/liste-tests', params: { kind: 'reading' } } as never)} />
+      {/* Test complet : actif depuis le 15 novembre 2026 (3 tests de 200 questions validés en base), même gabarit que les demi-tests. */}
+      <CarteTest icone={Trophy} couleur={theme.marque.forte} titre={t('certification.tests.complet')} sous={detail(t('certification.tests.detailComplet'), completQ)} {...avecAction(statutProgression(pComplet))} score={scoreComplet(pComplet)} detail={detailDemi(pComplet)} progression={avancement(defs?.full) ?? undefined} onPress={() => router.push({ pathname: '/certification/liste-tests', params: { kind: 'full' } } as never)} />
       <CarteTest icone={NotebookPen} couleur={sombre ? theme.texte.principal : theme.fond.surface} titre={t('certification.tests.corrige')} sous={detail(t('certification.tests.detailCorrige'), corrigeQ)} statut="vide" libelleStatut="" />
-      <View style={styles.tuiles}>
-        <Tuile
-          titre={estimation ? t('certification.tests.scorePlage', { min: estimation.min, max: estimation.max, total }) : t('certification.tests.scoreVide')}
-          aide={t('certification.tests.score')}
-          onPress={() => router.push('/certification/historique' as never)}
-        />
-        <Tuile titre={faits === null ? '–' : String(faits)} aide={t('certification.tests.faits')} onPress={() => router.push('/certification/historique' as never)} />
-      </View>
+      </GroupeTests>
       {pass ? <Text style={[typo.petit, styles.centre]}>{t('certification.tests.inclus')}</Text> : null}
       <Bouton libelle={t('certification.tests.choisir')} onPress={() => router.push('/certification/mini' as never)} retour />
     </>
@@ -214,7 +226,6 @@ function Reprise({ donnees, onAbandon }: { donnees: DonneesTests; onAbandon: (re
 
 const styles = StyleSheet.create({
   groupe: { gap: espace[3] },
-  tuiles: { flexDirection: 'row', flexWrap: 'wrap', gap: espace[3] },
   centre: { textAlign: 'center' },
   pastilleReprise: { flexDirection: 'row', alignItems: 'center', gap: espace[1], alignSelf: 'flex-start', borderWidth: bord.fin, borderRadius: rayon.s, paddingHorizontal: espace[2], paddingVertical: 2 },
 });

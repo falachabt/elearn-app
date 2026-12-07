@@ -81,14 +81,18 @@ describe('N1 · Accueil TOEIC', () => {
     // Accueil d'un élève qui a fini son diagnostic : c'est le seul cas où les cartes de séance s'affichent.
     await ecrireDiagnostic({ fin: { estimated: true, score: 700, score_min: 650, score_max: 730 } } as never);
   });
-  it('montre objectif, séance du jour (carte verte, notion en titre), mots à revoir et score', async () => {
+  it('montre le compteur et le parcours du jour, sans carte verte « Séance du jour » (maquette N1 v5 : une seule porte pour aujourd’hui)', async () => {
     await monter(<AccueilToeic />);
     expect(await screen.findByText(t.accueilToeic.compteJours.replace('{{n}}', '42'))).toBeTruthy();
-    expect(screen.getByText(t.accueilToeic.seanceTitre)).toBeTruthy();
-    expect(screen.getByText(t.accueilToeic.minutesCourtes.replace('{{minutes}}', '20'))).toBeTruthy();
-    expect(screen.getByText('Prépositions de temps')).toBeTruthy();
-    expect(screen.getAllByText(t.accueilToeic.motsN.replace('{{n}}', '2')).length).toBeGreaterThan(0);
-    expect(screen.getByText(t.accueilToeic.scoreExact.replace('{{score}}', '700'))).toBeTruthy();
+    expect(screen.queryByText(t.accueilToeic.seanceTitre)).toBeNull();
+    expect(screen.queryByText(t.accueilToeic.minutesCourtes.replace('{{minutes}}', '20'))).toBeNull();
+    // Retouche de novembre 2026 : plus de cartes « Score estimé » et « Mots à revoir », ni de phrase du plan sous le compteur.
+    expect(screen.queryByText(t.accueilToeic.score)).toBeNull();
+    expect(screen.queryByText(t.accueilToeic.scoreExact.replace('{{score}}', '700'))).toBeNull();
+    expect(screen.queryByText(/Ton plans*:/)).toBeNull();
+    // Parcours du jour : ligne « Aujourd’hui · date » puis les étapes du jour (repli local : mini-test).
+    expect(await screen.findByText(/^Aujourd’hui · /)).toBeTruthy();
+    expect((await screen.findAllByText(fr.certification.monPlan.miniLocal)).length).toBeGreaterThan(0);
     expect(screen.queryByText(t.accueilToeic.parties)).toBeNull();
   });
 
@@ -104,27 +108,46 @@ describe('N1 · Accueil TOEIC', () => {
     expect(router.push).toHaveBeenCalledWith('/profil/changer');
   });
 
-  it('la carte Test dans montre les séances faites de la semaine sur les séances prévues', async () => {
+  it('la carte Test dans garde le compteur et sa barre de la semaine, sans phrase sous le compteur', async () => {
     await AsyncStorage.setItem('cert.seancesFaites', JSON.stringify([{ clientUuid: 'x', jour: jourDe(new Date()) }]));
     await monter(<AccueilToeic />);
-    expect(await screen.findByText(t.accueilToeic.planSemaine.replace('{{prevues}}', '3').replace('{{faites}}', '1'))).toBeTruthy();
+    expect(await screen.findByText(t.accueilToeic.compteJours.replace('{{n}}', '42'))).toBeTruthy();
+    expect(screen.getByLabelText(t.accueilToeic.planBarre)).toBeTruthy();
+    expect(screen.queryByText(t.accueilToeic.planSemaine.replace('{{prevues}}', '3').replace('{{faites}}', '1'))).toBeNull();
   });
 
-  it('sans date de test, la phrase du plan reste visible hors de la carte', async () => {
+  it('sans date de test : la carte reste avec « Fixe ta date », sans phrase du plan', async () => {
     await ecrirePlan({ exam: 'toeic', objectif: 800, minutes: 20 }, { effacerDate: true });
     await monter(<AccueilToeic />);
-    expect(await screen.findByText(t.accueilToeic.planSemaine.replace('{{prevues}}', '3').replace('{{faites}}', '0'))).toBeTruthy();
-    expect(screen.queryByText(t.accueilToeic.compteEtiquette)).toBeNull();
+    expect(await screen.findByText(t.accueilToeic.sansDateTitre)).toBeTruthy();
+    expect(screen.queryByText(t.accueilToeic.planSemaine.replace('{{prevues}}', '3').replace('{{faites}}', '0'))).toBeNull();
+    // Demande de Benny (18/11) : la carte à deux colonnes reste visible, avec « Fixe ta date » à gauche.
+    expect(screen.getByText(t.accueilToeic.compteEtiquette)).toBeTruthy();
   });
 
-  it('« Commencer la séance » ouvre D2, « Continuer » une fois un bloc terminé', async () => {
+  it('sans date de test : invitation en pointillés « Ajoute la date de ton examen » qui ouvre l’objectif (V30-ACCUEIL-SANS-DATE)', async () => {
+    await ecrirePlan({ exam: 'toeic', objectif: 800, minutes: 20 }, { effacerDate: true });
     await monter(<AccueilToeic />);
-    await fireEvent.press(await screen.findByText(t.accueilToeic.commencer));
-    expect(router.push).toHaveBeenCalledWith('/certification/seance');
-    const etat = await lireSeanceJour();
-    await terminerBloc(etat!, 0);
+    expect(await screen.findByText(t.accueilToeic.sansDateTitre)).toBeTruthy();
+    expect(screen.getByText(t.accueilToeic.sansDateAide)).toBeTruthy();
+    await fireEvent.press(screen.getByText(t.accueilToeic.sansDateTitre));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/certification/objectif', params: { modifier: '1' } });
+  });
+
+  it('avec la date du profil : « Test dans 42 jours », la date, la barre de la semaine et pas d’invitation', async () => {
     await monter(<AccueilToeic />);
-    expect((await screen.findAllByText(t.accueilToeic.continuer)).length).toBeGreaterThan(0);
+    expect(await screen.findByText(t.accueilToeic.compteEtiquette)).toBeTruthy();
+    expect(screen.getByText(t.accueilToeic.compteJours.replace('{{n}}', '42'))).toBeTruthy();
+    expect(screen.getByText(t.accueilToeic.compteDate.replace('{{date}}', '27 novembre 2026'))).toBeTruthy();
+    expect(screen.getByLabelText(t.accueilToeic.planBarre)).toBeTruthy();
+    expect(screen.queryByText(t.accueilToeic.sansDateTitre)).toBeNull();
+  });
+
+  it('le bouton fixe en bas lance l’étape en cours du parcours du jour', async () => {
+    await monter(<AccueilToeic />);
+    await screen.findByText(/^Aujourd’hui · /);
+    await fireEvent.press(await screen.findByText(/^Commencer · /));
+    expect(router.push).toHaveBeenCalled();
   });
 
   it('propose de reprendre une série interrompue', async () => {
@@ -134,17 +157,18 @@ describe('N1 · Accueil TOEIC', () => {
     expect(screen.getByText(t.accueilToeic.serieAide.replace('{{partie}}', '5').replace('{{k}}', '6').replace('{{n}}', '10'))).toBeTruthy();
   });
 
-  it('affiche la fourchette du dernier diagnostic', async () => {
+  it('ne répète plus le score estimé sur l’accueil', async () => {
     await AsyncStorage.setItem('cert.diagnostic', JSON.stringify({ clientUuid: 'd', tentative: null, reponses: [], index: 0, termine: true, fin: { status: 'finished', attempt_id: 'a', kind: 'diagnostic', estimated: true, score: 700, score_min: 650, score_max: 730, per_part: {}, results: [], replay: false } }));
     await monter(<AccueilToeic />);
-    expect(await screen.findByText(t.accueilToeic.scoreExact.replace('{{score}}', '700'))).toBeTruthy();
+    expect(await screen.findByText(t.accueilToeic.compteJours.replace('{{n}}', '42'))).toBeTruthy();
+    expect(screen.queryByText(t.accueilToeic.scoreExact.replace('{{score}}', '700'))).toBeNull();
   });
 
-  it('garde l’accueil lisible quand la séance ne peut pas être composée', async () => {
+  it('garde l’accueil lisible quand la séance ne peut pas être composée : le parcours du jour reste là', async () => {
     installer({ seance: 'echec' });
     await monter(<AccueilToeic />);
-    expect(await screen.findByText(t.accueilToeic.erreurTitre)).toBeTruthy();
-    expect(screen.getByText(t.accueilToeic.mots)).toBeTruthy();
+    expect(await screen.findByText(/^Aujourd’hui · /)).toBeTruthy();
+    expect(screen.queryByText(t.accueilToeic.erreurTitre)).toBeNull();
   });
 
   it('propose de réessayer quand tout échoue', async () => {
@@ -260,7 +284,7 @@ describe('Bascule des onglets selon le profil', () => {
 describe('S7 · Mon TOEIC avant diagnostic', () => {
   it('montre seulement la préparation et le bouton, sans cartes de séance, cours ni carnet', async () => {
     await monter(<AccueilToeic />);
-    expect(await screen.findByText(t.arrivee.contientTitre)).toBeTruthy();
+    expect(await screen.findByText(t.arrivee.contientEcouteTitre)).toBeTruthy();
     expect(screen.getByRole('button', { name: t.arrivee.commencer })).toBeTruthy();
     expect(screen.queryByText(t.accueilToeic.minutesCourtes.replace('{{minutes}}', '20'))).toBeNull();
     expect(screen.queryByText(t.accueilToeic.parties)).toBeNull();

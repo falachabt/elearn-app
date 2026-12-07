@@ -6,7 +6,9 @@ import { useTraduction } from '@/i18n/useTraduction';
 import { suivre } from '@/services/analytics';
 import { scoresSections, statutsDesQuestions } from '@/services/certification/bilanMini';
 import { obtenirReglages } from '@/services/certification/etat';
-import { lancerAutreTest } from '@/services/certification/passerAutreTest';
+import { construireDetail, enregistrerDetail } from '@/services/certification/detailTentative';
+import { scoreBorne } from '@/services/certification/listesTests';
+import { marquerEtapeFaite } from '@/services/certification/planFaites';
 import { effacerMini, lancerDefTest, lireMini, terminerMini, type EtatMini } from '@/services/certification/miniTest';
 import { useTheme } from '@/theme/ThemeProvider';
 import { espace, typo } from '@/theme/theme';
@@ -17,7 +19,7 @@ import { Carte } from '../Carte';
 import { Ecran } from '../Ecran';
 import { BilanDefinition } from './BilanDefinition';
 import { GrilleQuestions } from './GrilleQuestions';
-import { EnteteToeic, Squelette } from './ui';
+import { ConfirmationPlan, EnteteToeic, Squelette } from './ui';
 
 type Phase = { nom: 'chargement' } | { nom: 'attente'; etat: EtatMini } | { nom: 'ok'; etat: EtatMini };
 
@@ -64,7 +66,16 @@ export function BilanMini() {
     if (!fin || signale.current) return;
     signale.current = true;
     suivre('cert_mock_completed', { kind: fin.kind, score_min: fin.score_min, score_max: fin.score_max });
+    // Le mini-test ou le test fait est l'étape correspondante du plan du jour.
+    void marquerEtapeFaite(fin.kind === 'mini' ? 'mini' : 'test');
   }, [fin]);
+
+  // Détail de la tentative (« Par notion », « Questions ratées » de sa page) : gardé sur l'appareil dès le bilan.
+  const questionsFin = phase.nom === 'ok' ? phase.etat.tentative.questions : null;
+  useEffect(() => {
+    if (!fin || !questionsFin) return;
+    void enregistrerDetail(fin.attempt_id, construireDetail(questionsFin, fin.results));
+  }, [fin, questionsFin]);
 
   const sortir = async (vers: string) => {
     await effacerMini();
@@ -98,45 +109,45 @@ export function BilanMini() {
   const sections = scoresSections(fin.per_part);
   const statuts = statutsDesQuestions(etat.tentative.questions.map((q) => q.id), fin.results);
   const def = etat.definition;
-  // Échelle du score de la définition : totale pour le test complet et le mixte (score sur 990), moitié pour les
-  // demi-tests écoute et lecture (score de section sur 495).
-  const maxDef = def ? (def.kind === 'full' || def.kind === 'mixed' ? maxScore : maxScore === null ? null : maxScore / 2) : null;
+  // Échelle du score de la définition (D-55, D-58) : bonnes réponses sur les questions pour un mixte, moitié du total pour
+  // un demi-test, total pour le test complet ; jamais au-dessus de son maximum.
   // Score de la tentative : la valeur exacte du serveur quand elle existe. Demi-tests et test complet la portent
   // dans `score` et leur fourchette reste toujours vide ; le mixte porte son estimation ponctuelle dans `score`
   // aussi. La borne haute `score_max` n'est qu'un repli pour d'anciens `fin` sans `score` : ce n'est pas un score.
   const scoreTentative = fin.score ?? fin.score_max;
+  const maxDef = def ? scoreBorne(def.kind, scoreTentative ?? def.meilleurAvant, total, maxScore)?.max ?? null : null;
+  const scoreAffiche = scoreTentative !== null && maxDef !== null ? Math.min(scoreTentative, maxDef) : scoreTentative;
 
   if (def) {
     const refaire = async () => {
       const exam = etat.exam;
       const meilleur = Math.max(def.meilleurAvant ?? 0, scoreTentative ?? 0) || null;
+      if (def.kind === 'full') {
+        router.replace({ pathname: '/certification/lancement-complet', params: { id: def.id } } as never);
+        return;
+      }
       const res = await lancerDefTest(exam, def.id, def.kind, meilleur);
       if (res.statut === 'demarre') router.replace('/certification/mini-test' as never);
       else if (res.statut === 'compte_requis') router.push('/compte/creer');
     };
-    const autre = async () => {
-      const res = await lancerAutreTest(etat.exam, def.kind);
-      if (res?.statut === 'demarre') router.replace('/certification/mini-test' as never);
-      else if (res?.statut === 'compte_requis') router.push('/compte/creer');
-      else await sortir(`/certification/liste-tests?kind=${def.kind}`);
-    };
     return (
-      <Ecran
+      <Ecran piedBordure
         entete={<EnteteToeic titre={t('certification.bilanMini.entete')} />}
         pied={
           <View style={styles.groupe}>
             {/* La revue se pousse par-dessus le bilan, comme dans la branche simple : l'état local (questions,
                 réponses, résultats) reste en place pour les allers-retours bilan ↔ revue. Il n'est effacé que
                 par les sorties définitives ci-dessous (sortir, ou un nouveau test lancé qui écrase l'état). */}
-            <Bouton libelle={t('certification.bilanMini.revoir')} onPress={() => router.push('/certification/mini-revue' as never)} retour />
-            <Bouton variante="secondaire" libelle={t('certification.tests.detail.refaire')} onPress={() => void refaire()} />
-            <Bouton variante="secondaire" libelle={t('certification.tests.detail.voirNote')} onPress={() => void sortir('/certification/tentatives')} />
-            <Bouton variante="secondaire" libelle={t('certification.tests.detail.autre')} onPress={() => void autre()} />
-            <Bouton variante="texte" libelle={t('certification.tests.bilanDef.retour')} onPress={() => void sortir('/tests')} />
+            {/* Maquette v34 : « Refaire pour améliorer ma note » est l'action verte, puis les sorties en blanc. */}
+            {/* Trois boutons au plus (retour de Benny, 5 décembre) : « Passer un autre test » et « Voir ma note » sont dans l'onglet Tests. */}
+            <Bouton libelle={t('certification.tests.detail.refaire')} onPress={() => void refaire()} retour />
+            <Bouton variante="secondaire" libelle={t('certification.bilanMini.revoir')} onPress={() => router.push('/certification/mini-revue' as never)} />
+            <Bouton variante="secondaire" libelle={t('certification.tests.bilanDef.retour')} onPress={() => void sortir('/tests')} />
           </View>
         }
       >
-        <BilanDefinition score={scoreTentative} meilleurAvant={def.meilleurAvant} max={maxDef} perPart={fin.per_part} compte={def.kind === 'mini' ? { bonnes, total } : undefined} />
+        <BilanDefinition score={scoreAffiche} meilleurAvant={def.meilleurAvant} max={maxDef} perPart={fin.per_part} compte={def.kind === 'mini' ? { bonnes, total } : undefined} contexte={etat.partie !== null ? t('certification.tests.bilanDef.contextePartie', { partie: etat.partie }) : undefined} />
+        <ConfirmationPlan cle={def.kind === 'mini' ? 'mini' : 'test'} />
         {def.kind === 'mini' ? (
           <>
             {/* Variante mini-test par partie (écran 5 de la maquette « Fin de test ») : la grille des questions
@@ -150,7 +161,7 @@ export function BilanMini() {
   }
 
   return (
-    <Ecran
+    <Ecran piedBordure
       entete={<EnteteToeic titre={t('certification.bilanMini.entete')} />}
       pied={
         <View style={styles.groupe}>

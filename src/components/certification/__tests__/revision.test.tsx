@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { StyleSheet } from 'react-native';
 
 import { fr } from '@/i18n/fr';
 import { suivre } from '@/services/analytics';
@@ -9,14 +10,18 @@ import { definirApi } from '@/services/certification/api';
 import { creerApiFausse } from '@/services/certification/__tests__/apiFausse';
 import { FICHE_TEST, JOUR, MOTS_TEST, REVISION_TEST } from '@/services/certification/__tests__/fixturesRevision';
 import { enregistrerProfil } from '@/services/profil';
+import { corrige } from '@/theme/theme';
 
 import { CarteMaitrise } from '../CarteMaitrise';
+import { stylePartie } from '../partiesStyle';
 import { FicheMot } from '../FicheMot';
 import { FicheNotion } from '../FicheNotion';
 import { FinSeanceMots } from '../FinSeanceMots';
 import { NotionsPartie } from '../NotionsPartie';
 import { ReviserToeic } from '../ReviserToeic';
 import { SeanceMots } from '../SeanceMots';
+import { themes } from '@/theme/theme';
+
 import { monter } from './harnais';
 
 const t = fr.certification;
@@ -35,6 +40,7 @@ jest.mock('@/services/analytics', () => ({ suivre: jest.fn(), definirProprietesU
 let mockCompteur = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `uuid-${++mockCompteur}` }));
 jest.mock('expo-audio', () => ({ createAudioPlayer: jest.fn() }));
+jest.mock('expo-video', () => ({ createVideoPlayer: jest.fn(), VideoView: () => null }));
 jest.mock('@gorhom/bottom-sheet', () => {
   const { forwardRef } = jest.requireActual<typeof import('react')>('react');
   const passe = forwardRef(function Feuille({ children }: { children?: React.ReactNode }, _ref: unknown) {
@@ -118,16 +124,22 @@ describe('C3 · Notions d’une partie', () => {
 
   it('trie de la plus fragile à la plus solide et cible la plus fragile par défaut', async () => {
     await monter(<NotionsPartie />);
-    const lignes = await screen.findAllByRole('radio');
-    expect(lignes[0].props.accessibilityState).toEqual({ checked: true });
-    expect(lignes[1].props.accessibilityState).toEqual({ checked: false });
+    await screen.findAllByTestId('pastille-notion');
     expect(screen.getByText(t.notionsPartie.entrainer.replace('{{notion}}', 'Forme du mot'))).toBeTruthy();
+  });
+
+  it('retouche de novembre : lignes collées, chacune avec l’icône et la couleur propres à la partie', async () => {
+    mockParams = { n: '5' };
+    await monter(<NotionsPartie />);
+    const pastilles = await screen.findAllByTestId('pastille-notion');
+    expect(pastilles.length).toBeGreaterThan(0);
+    for (const p of pastilles) expect(StyleSheet.flatten(p.props.style).backgroundColor).toBe(stylePartie(themes.light, false)[5]!.couleur);
   });
 
   it('appuyer sur une carte ouvre la fiche de cette notion', async () => {
     await monter(<NotionsPartie />);
     await fireEvent.press(await screen.findByText('Temps du passé'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/certification/notion/[id]', params: { id: 'n-passe', source: 'partie' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/certification/notion/[id]', params: { id: 'n-passe', source: 'partie', partie: '5' } });
   });
 
   it('lance la série de la notion choisie par défaut', async () => {
@@ -139,7 +151,7 @@ describe('C3 · Notions d’une partie', () => {
   it('ouvre la fiche de la notion choisie', async () => {
     await monter(<NotionsPartie />);
     await fireEvent.press(await screen.findByText(t.notionsPartie.revoir));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/certification/notion/[id]', params: { id: 'n-forme', source: 'partie' } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/certification/notion/[id]', params: { id: 'n-forme', source: 'partie', partie: '5' } });
   });
 
   it('affiche les décomptes bruts et « 0 question faite » pour une notion pas commencée', async () => {
@@ -177,11 +189,35 @@ describe('C5 · Fiche d’une notion', () => {
     await waitFor(() => expect(fausse.appels.notionsOuvertes[0]).toEqual({ id: 'n-prepo', secondes: 0 }));
   });
 
+  it('maquette C5 : carte jaune « Piège TOEIC », pastille « Faux ami » et « 3 questions d’ancrage »', async () => {
+    await monter(<FicheNotion />);
+    await screen.findByText(t.fiche.regle);
+    expect(StyleSheet.flatten(screen.getByTestId('fiche-piege').props.style).backgroundColor).toBe(corrige.light.fond);
+    expect(StyleSheet.flatten(screen.getByTestId('fiche-faux-ami').props.style).borderRadius).toBeGreaterThan(20);
+    expect(screen.getByText(t.fiche.ancrage.replace('{{n}}', '3'))).toBeTruthy();
+    expect(screen.queryByText(t.fiche.quizLiesTitre)).toBeNull();
+  });
+
+  it('sans question d’ancrage dans la donnée, aucune section d’ancrage', async () => {
+    installer({ fiche: { ...FICHE_TEST, ancrages: [] } });
+    await monter(<FicheNotion />);
+    await screen.findByText(t.fiche.regle);
+    expect(screen.queryByText(t.fiche.ancrage.replace('{{n}}', '0'))).toBeNull();
+    expect(screen.queryByText(t.fiche.ancrageLigne.replace('{{n}}', '1').replace('{{minutes}}', '3'))).toBeNull();
+  });
+
+  it('depuis les notions d’une partie, l’entraînement reste dans cette partie', async () => {
+    mockParams = { id: 'n-prepo', source: 'partie', partie: '7' };
+    await monter(<FicheNotion />);
+    await fireEvent.press(await screen.findByText(t.fiche.entrainer));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/certification/serie', params: { notion: FICHE_TEST.id, part: '7' } });
+  });
+
   it('lance l’entraînement de la notion, et les trois ancrages en mode ancrage', async () => {
     await monter(<FicheNotion />);
     await fireEvent.press(await screen.findByText(t.fiche.entrainer));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/certification/serie', params: { notion: FICHE_TEST.id } });
-    await fireEvent.press(screen.getByText(t.fiche.ancrageLigneSans.replace('{{n}}', '1')));
+    await fireEvent.press(screen.getByText(t.fiche.ancrageLigne.replace('{{n}}', '1').replace('{{minutes}}', String(FICHE_TEST.dureeMin))));
     expect(router.push).toHaveBeenLastCalledWith({ pathname: '/certification/serie', params: { notion: FICHE_TEST.id, ancrage: '1' } });
   });
 
@@ -255,12 +291,11 @@ describe('C4 · Cours (dans Réviser)', () => {
 });
 
 describe('N3 · Réviser, Parcours', () => {
-  it('ouvre la séance du jour, la carte de maîtrise et passe au carnet', async () => {
+  it('montre le plan local sans date et lance la mission depuis le bouton collé', async () => {
     await monter(<ReviserToeic />);
-    await fireEvent.press(await screen.findByLabelText(new RegExp(t.reviser.parcoursTitre)));
-    expect(router.push).toHaveBeenCalledWith('/certification/seance');
-    await fireEvent.press(screen.getByText(t.reviser.partiesTitre));
-    expect(router.push).toHaveBeenCalledWith('/certification/carte');
+    expect(await screen.findByText(t.monPlan.sansDateTitre)).toBeTruthy();
+    await fireEvent.press(screen.getByText(t.monPlan.commencerMission));
+    expect(router.push).toHaveBeenCalled();
   });
 });
 
@@ -296,6 +331,7 @@ describe('C8 et C9 · Séance de mots', () => {
       ? propositions.find((p) => p.props.accessibilityLabel.endsWith(`. ${bonne}`))
       : propositions.find((p) => !p.props.accessibilityLabel.endsWith(`. ${bonne}`));
     await fireEvent.press(cible!);
+    await fireEvent.press(screen.getByText(t.seanceMots.valider));
     await fireEvent.press(screen.getByText(t.seanceMots.suivant));
   };
 
@@ -306,8 +342,28 @@ describe('C8 et C9 · Séance de mots', () => {
   it('ne note qu’après le choix du sens', async () => {
     await monter(<SeanceMots />);
     await screen.findAllByLabelText(/^[A-D]\. /);
-    expect(screen.getByText(t.seanceMots.suivant)).toBeDisabled();
+    expect(screen.getByText(t.seanceMots.valider)).toBeDisabled();
+    expect(screen.queryByText(t.seanceMots.suivant)).toBeNull();
     expect(fausse.appels.resultatsMots).toHaveLength(0);
+  });
+
+  it('maquette V32-MOTS-QCM : « Quel est le sens de » puis le mot en grand ; choisir ne révèle rien, « Valider ma réponse » révèle, puis « Suivant »', async () => {
+    await monter(<SeanceMots />);
+    const propositions = await screen.findAllByLabelText(/^[A-D]. /);
+    expect(screen.getByText(t.seanceMots.choisis)).toBeTruthy();
+    expect(screen.getByText(t.seanceMots.reflechis)).toBeTruthy();
+    const mot = MOTS_TEST.map((m) => screen.queryByText(m.mot)).find((x) => x !== null)!;
+    expect(StyleSheet.flatten(mot.props.style).fontSize).toBeGreaterThan(26);
+    await fireEvent.press(propositions[0]!);
+    // Choisi mais pas encore validé : aucune bonne réponse n'est montrée, « Valider » est actif.
+    expect(screen.queryByTestId('marque-bonne')).toBeNull();
+    expect(screen.getByText(t.seanceMots.valider)).not.toBeDisabled();
+    await fireEvent.press(screen.getByText(t.seanceMots.valider));
+    // Option correcte : la lettre devient une coche dans une pastille, sans libellé « Bonne réponse » à droite.
+    expect(await screen.findByTestId('marque-bonne')).toBeTruthy();
+    expect(screen.queryByText(/BONNE RÉPONSE/i)).toBeNull();
+    expect(screen.queryByText(t.seanceMots.valider)).toBeNull();
+    expect(screen.getByText(t.seanceMots.suivant)).not.toBeDisabled();
   });
 
   it('enchaîne les cartes échues, trace la boîte avant et après, puis ouvre la fin', async () => {

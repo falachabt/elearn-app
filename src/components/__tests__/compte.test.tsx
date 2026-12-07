@@ -111,13 +111,13 @@ describe.each(['fr', 'en'] as const)('FormulaireCompte (%s)', (langue) => {
     expect(mockCreer).not.toHaveBeenCalled();
   });
 
-  it('crée le compte (conversion invité) avec le code saisi, le mémorise puis va sur Moi', async () => {
+  it('crée le compte (conversion invité) avec le code saisi, le mémorise puis va sur l’Accueil', async () => {
     await monter(<FormulaireCompte mode="creer" emailActif />);
     await fireEvent.changeText(screen.getByLabelText(x.email), 'amina@exemple.com');
     await fireEvent.changeText(screen.getByLabelText(x.mdp), 'motdepasse1');
     await fireEvent.changeText(screen.getByLabelText(x.code), 'abc123');
     await fireEvent.press(screen.getByRole('button', { name: x.creer }));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/moi'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
     expect(mockCreer).toHaveBeenCalledWith({}, { email: 'amina@exemple.com', motDePasse: 'motdepasse1', codeParrainage: 'abc123' });
     expect(await lireProfil()).toMatchObject({ termine: true });
     expect(await AsyncStorage.getItem(CLE_PARRAINAGE)).toBeNull(); // code consommé
@@ -269,7 +269,7 @@ describe.each(['fr', 'en'] as const)('parcours d’arrivée (%s)', (langue) => {
 
   it('A1 : deux choix sans compte, « déjà un compte » mène à la connexion', async () => {
     await monter(<Bienvenue />);
-    await fireEvent.press(screen.getByRole('button', { name: langue === 'fr' ? 'Je suis élève' : 'I’m a student' }));
+    await fireEvent.press(screen.getByRole('button', { name: langue === 'fr' ? /^Je suis élève/ : /^I’m a student/ }));
     expect(router.push).toHaveBeenCalledWith({ pathname: '/classe', params: { type: 'eleve' } });
     await fireEvent.press(screen.getByRole('button', { name: langue === 'fr' ? 'J’ai déjà un compte' : 'I already have an account' }));
     expect(router.push).toHaveBeenCalledWith('/compte/connexion');

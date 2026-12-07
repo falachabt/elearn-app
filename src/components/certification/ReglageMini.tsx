@@ -21,8 +21,8 @@ import { Banniere } from '../Banniere';
 import { Bouton } from '../Bouton';
 import { Ecran } from '../Ecran';
 import { Onglets } from '../Onglets';
-import { FeuilleCreditsInsuffisants } from './FeuillesDemarrageTest';
-import { EnteteToeic, EtiquetteSection, GrilleEgale, LigneChoix } from './ui';
+import { FeuilleChoixRequis, FeuilleCompteRequis, FeuilleCreditsInsuffisants } from './FeuillesDemarrageTest';
+import { EnteteToeic, EtiquetteSection, GrilleEgale, LigneChoix, ListeChoix } from './ui';
 
 type Choix = number | 'mixte' | null;
 /** Mode de l'épreuve (M-T2) : Examen (défaut, correction à la fin) ou Entraînement (correction après chaque question). */
@@ -46,6 +46,7 @@ export function ReglageMini() {
   const [codeEchec, setCodeEchec] = useState<string | null>(null);
   const enVolRef = useRef(false);
   const [compteRequis, setCompteRequis] = useState(false);
+  const [choixRequis, setChoixRequis] = useState(false);
   const [feuille, setFeuille] = useState<{ cout: number | null; solde: number | null } | null>(null);
 
   useEffect(() => {
@@ -78,7 +79,12 @@ export function ReglageMini() {
 
   const commencer = async () => {
     // Garde synchrone : deux appuis dans la même image ne partent pas deux fois (l'état `enCours` arrive trop tard).
-    if (choix === null || !reglages || enCours || enVolRef.current) return;
+    // Aucune partie choisie : le bouton reste vert, la feuille dit de choisir (rien n'est lancé ni écrit).
+    if (choix === null) {
+      setChoixRequis(true);
+      return;
+    }
+    if (!reglages || enCours || enVolRef.current) return;
     enVolRef.current = true;
     setEchec(false);
     setCodeEchec(null);
@@ -118,9 +124,9 @@ export function ReglageMini() {
   };
 
   return (
-    <Ecran
+    <Ecran piedBordure
       entete={<EnteteToeic titre={t('certification.mini.entete')} onRetour={() => router.back()} />}
-      pied={<Bouton libelle={t('certification.mini.commencer')} desactive={choix === null || !reglages || enCours || dejaUn} onPress={() => void commencer()} retour />}
+      pied={<Bouton libelle={t('certification.mini.commencer')} desactive={enCours || dejaUn} onPress={() => void commencer()} retour />}
     >
       {dejaUn ? (
         <View style={styles.groupe}>
@@ -133,12 +139,6 @@ export function ReglageMini() {
         <View style={styles.groupe}>
           <Banniere ton="erreur" titre={t('certification.mini.erreurTitre')} texte={t('certification.mini.erreurTexte')} />
           {codeEchec ? <Text style={[typo.legende, { color: theme.texte.secondaire }]}>{t('certification.mini.erreurCode', { code: codeEchec })}</Text> : null}
-        </View>
-      ) : null}
-      {compteRequis ? (
-        <View style={styles.groupe}>
-          <Banniere ton="info" titre={t('certification.mini.compteTitre')} texte={t('certification.mini.compteTexte')} />
-          <Bouton variante="secondaire" libelle={t('certification.mini.compteBouton')} onPress={() => router.push('/compte/creer')} />
         </View>
       ) : null}
       <EtiquetteSection texte={t('certification.mini.modeTitre')} />
@@ -160,9 +160,13 @@ export function ReglageMini() {
           })}
         />
       </View>
+      <ListeChoix>
       <LigneChoix icone={Clock} titre={t('certification.mini.temps')} aide={minutes === null ? undefined : t('certification.mini.tempsAide', { min: minutes, n: longueurAnnoncee })} />
       <LigneChoix icone={Wallet} titre={t('certification.mini.cout')} aide={lignesCout} />
+      </ListeChoix>
       <Text style={[typo.petit, { color: theme.texte.secondaire }]}>{t('certification.mini.aideCarte')}</Text>
+      <FeuilleChoixRequis type="partie" ouverte={choixRequis} onFermer={() => setChoixRequis(false)} />
+      <FeuilleCompteRequis ouverte={compteRequis} onFermer={() => setCompteRequis(false)} />
       <FeuilleCreditsInsuffisants blocage={feuille} coutRepli={coutServeur ?? 0} onFermer={() => setFeuille(null)} />
     </Ecran>
   );

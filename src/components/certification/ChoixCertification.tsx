@@ -15,11 +15,13 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { espace, typo } from '@/theme/theme';
 
 import { Banniere } from '../Banniere';
+import { FeuilleProposition } from '../proposition/FeuilleProposition';
 import { Bouton } from '../Bouton';
 import { Ecran } from '../Ecran';
 import { FeuillePays } from '../pass/FeuillePays';
+import { FeuilleChoixRequis } from './FeuillesDemarrageTest';
 import { LogoToeic } from './LogoToeic';
-import { EncadrePointille, EnteteToeic, LigneChoix } from './ui';
+import { EncadrePointille, EnteteToeic, LigneChoix, ListeChoix } from './ui';
 
 function regionTelephone(): string | null {
   try {
@@ -37,8 +39,10 @@ export function ChoixCertification() {
   const [depuisCache, setDepuisCache] = useState(false);
   const [erreur, setErreur] = useState(false);
   const [choisi, setChoisi] = useState<string | null>(null);
+  const [choixRequis, setChoixRequis] = useState(false);
   const [pays, setPays] = useState<string>(() => paysParDefaut(regionTelephone()));
   const [feuille, setFeuille] = useState(false);
+  const [proposer, setProposer] = useState(false);
   const listePays = useMemo(() => listerPays(langue, {}), [langue]);
 
   const charger = useCallback(() => {
@@ -47,6 +51,8 @@ export function ChoixCertification() {
     obtenirExamens()
       .then(({ examens: liste, depuisCache: cache }) => {
         setExamens(liste);
+        // Une seule certification livrée : le TOEIC est sélectionné d'office (retour de Benny du 15 novembre 2026).
+        setChoisi((actuel) => actuel ?? liste.find((e) => e.code === 'toeic')?.code ?? liste[0]?.code ?? null);
         setDepuisCache(cache);
       })
       .catch(() => setErreur(true));
@@ -64,7 +70,10 @@ export function ChoixCertification() {
   }, [charger]);
 
   const continuer = async () => {
-    if (!choisi) return;
+    if (!choisi) {
+      setChoixRequis(true);
+      return;
+    }
     await enregistrerProfil({ type: 'certification', exam: choisi, pays, termine: false });
     suivre('cert_exam_chosen', { examen: choisi });
     router.push('/certification/objectif');
@@ -73,11 +82,11 @@ export function ChoixCertification() {
   const retour = () => (router.canGoBack() ? router.back() : router.replace('/bienvenue'));
 
   return (
-    <Ecran
+    <Ecran piedBordure
       entete={<EnteteToeic titre={t('certification.choix.entete')} onRetour={retour} />}
       pied={
         <View style={styles.pied}>
-          <Bouton libelle={t('certification.continuer')} desactive={!choisi} onPress={continuer} retour />
+          <Bouton libelle={t('certification.continuer')} onPress={continuer} retour />
           <Text style={[typo.legende, styles.centre, { color: theme.texte.secondaire }]}>{t('certification.marqueExamen')}</Text>
         </View>
       }
@@ -99,6 +108,7 @@ export function ChoixCertification() {
         </View>
       ) : (
         <>
+          <ListeChoix>
           {examens.map((e) => (
             <LigneChoix
               key={e.code}
@@ -110,9 +120,10 @@ export function ChoixCertification() {
               onPress={() => setChoisi(e.code)}
             />
           ))}
+          </ListeChoix>
           {/* Décision de Benny (25/10/2026, issue #77) : l'encadré pointillé de la maquette est affiché en
               production, avec un simple texte d'attente — il remplace le critère AC-A2-6 d'origine (écart E-05). */}
-          <EncadrePointille texte={t('certification.choix.autresAVenir')} />
+          <EncadrePointille texte={t('certification.choix.proposer')} onPress={() => setProposer(true)} />
         </>
       )}
       <Text style={[typo.etiquette, { color: theme.texte.secondaire }]}>{t('certification.choix.pays')}</Text>
@@ -122,6 +133,8 @@ export function ChoixCertification() {
         onPress={() => setFeuille(true)}
         libelle={`${t('certification.choix.pays')} : ${nomPays(pays, langue)}`}
       />
+      <FeuilleProposition ouverte={proposer} onFermer={() => setProposer(false)} genre="certification" pays={pays} nomPays={nomPays(pays, langue)} />
+      <FeuilleChoixRequis type="examen" ouverte={choixRequis} onFermer={() => setChoixRequis(false)} />
       <FeuillePays
         ouverte={feuille}
         pays={listePays}
