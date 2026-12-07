@@ -81,6 +81,9 @@ Jamais de nom, e-mail, numéro de téléphone ou contenu de question.
 | `promo_code_removed` | Code promo retiré | `{ ecran: 'e1' \| 'e2' }` |
 | `promo_code_unusable` | Code promo sans effet sur l'offre | `{ offre: 'week' \| 'month' \| 'contest' }` |
 | `web_app_banner_shown` | Web : bandeau « installer l'application » affiché | `{ plateforme: 'android' \| 'ios' \| 'bureau' }` |
+| `maj_store_proposee` | Nouvelle version du store proposée (Android : feuille Google Play ouverte ; iOS : feuille « Nouvelle version disponible ») | `{ plateforme: 'android' \| 'ios'; version_store: string }` |
+| `maj_store_acceptee` | Mise à jour du store acceptée (Android : téléchargement terminé ; iOS : fiche App Store ouverte) | `{ plateforme: 'android' \| 'ios' }` |
+| `maj_store_reportee` | Proposition refusée ou fermée (« Plus tard », « Non merci ») | `{ plateforme: 'android' \| 'ios' }` |
 | `web_app_banner_clicked` | Web : lien du magasin touché | `{ magasin: 'play' \| 'appstore' }` |
 | `web_app_banner_dismissed` | Web : bandeau fermé | `Record<string, never>` |
 | `payment_succeeded` | Paiement confirmé (côté app) | `{ offre: 'week' \| 'month' \| 'contest'; pays: string }` |

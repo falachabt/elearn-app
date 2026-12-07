@@ -285,6 +285,8 @@ export const fr = {
     reessayer: 'Réessayer',
     obligatoireTitre: 'Mise à jour obligatoire',
     obligatoireTexte: 'Cette version n’est plus prise en charge. Mets à jour pour continuer à utiliser Elearn Prepa.',
+    storeTitre: 'Nouvelle version disponible',
+    storeTexte: 'Une nouvelle version d’Elearn Prepa est sur l’App Store. Mets-la à jour pour profiter des dernières nouveautés.',
   },
   profilChoix: {
     titre: 'Mon profil',
