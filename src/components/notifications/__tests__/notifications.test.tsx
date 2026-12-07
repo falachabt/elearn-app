@@ -92,13 +92,14 @@ describe('Cloche (N0)', () => {
     mockNotifications.mockReturnValue(etat({ nonLues: 3 }));
     await monter(<Cloche />);
     expect(screen.getByLabelText('3 notifications non lues')).toBeTruthy();
-    expect(screen.getByText('3')).toBeTruthy();
+    expect(screen.queryByText('3')).toBeNull();
   });
 
-  it('dit « 9+ » à partir de dix', async () => {
+  it('affiche un simple point, sans chiffre, quelle que soit la quantité', async () => {
     mockNotifications.mockReturnValue(etat({ nonLues: 25 }));
     await monter(<Cloche />);
-    expect(screen.getByText('9+')).toBeTruthy();
+    expect(screen.queryByText('9+')).toBeNull();
+    expect(screen.getByTestId('cloche-pastille')).toBeTruthy();
     expect(screen.getByLabelText('25 notifications non lues')).toBeTruthy();
   });
 

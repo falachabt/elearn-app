@@ -3095,7 +3095,7 @@ export const fr = {
       bilanDef: {
         nouveau: 'Nouveau meilleur score',
         premier: 'Premier score',
-        ancien: 'ancien meilleur {{score}}',
+        ancien: 'Ancien record : {{score}}',
         tentative: 'Score de cette tentative',
         reste: 'Ton meilleur reste {{score}} sur {{max}}',
         resteSansMax: 'Ton meilleur reste {{score}}',
@@ -3344,6 +3344,8 @@ export const fr = {
       chargement: 'Calcul du bilan…',
     },
     revue: {
+      voirTout: 'Voir tout',
+      toutesQuestions: 'Toutes les questions',
       entete: 'Revue',
       toutes: 'Toutes',
       mesErreurs: 'Mes erreurs',

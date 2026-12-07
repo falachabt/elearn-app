@@ -59,10 +59,10 @@ export function BilanDefinition({ score, meilleurAvant, max, perPart, compte, co
           {valeur !== null && echelle !== null ? (
             <Text style={[typo.petit, { color: encreDouce }]}>{t('certification.tests.bilanDef.surMax', { max: echelle })}</Text>
           ) : null}
-          {nouveau && meilleurAvant !== null ? (
-            <Text style={[typo.petit, { color: encreDouce }]}>{t('certification.tests.bilanDef.ancien', { score: meilleurAvant })}</Text>
-          ) : null}
         </View>
+        {nouveau && meilleurAvant !== null ? (
+          <Text style={[typo.petit, { color: encreDouce }]}>{t('certification.tests.bilanDef.ancien', { score: meilleurAvant })}</Text>
+        ) : null}
         {!nouveau && reste ? <Text style={[typo.petit, { color: encreDouce }]}>{reste}</Text> : null}
         {contexte ? <Text style={[typo.donnee, { color: encreDouce }]}>{contexte}</Text> : null}
         {compte ? <Text style={[typo.petit, { color: encreDouce }]}>{t('certification.bilanMini.sansEstimation')}</Text> : null}

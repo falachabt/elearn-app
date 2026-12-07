@@ -53,6 +53,9 @@ const TYPES: Record<string, TypeEtape> = {
   recall: 'rappel', review: 'rappel', replay: 'rappel', rappel: 'rappel',
   practice: 'pratique', pratique: 'pratique', quiz: 'pratique',
   mini_test: 'mini_test', mini: 'mini_test',
+  quiz_lecon: 'quiz_lecon', lesson_quiz: 'quiz_lecon', quiz_de_lecon: 'quiz_lecon',
+  demi_test: 'demi_test', demi: 'demi_test', half_test: 'demi_test', half_reading: 'demi_test', half_listening: 'demi_test', half_written: 'demi_test',
+  test_mixte: 'test_mixte', mixte: 'test_mixte', mixed: 'test_mixte', mixed_test: 'test_mixte',
   full_test: 'test_complet', full: 'test_complet', test_complet: 'test_complet', test: 'test_complet',
 };
 const ETATS: Record<string, EtatEtape> = {

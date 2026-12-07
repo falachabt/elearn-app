@@ -2,8 +2,8 @@ import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useTraduction } from '@/i18n/useTraduction';
-import { chargerAccueil } from '@/services/certification/accueil';
 import { lirePlan } from '@/services/certification/etat';
+import { chargerScoreMoyen } from '@/services/certification/scoreMoyen';
 import { useTheme } from '@/theme/ThemeProvider';
 import { espace, typo } from '@/theme/theme';
 
@@ -24,8 +24,9 @@ export function ProgressionToeic() {
   const { t } = useTraduction();
   const { theme } = useTheme();
   const { etat } = useChargement(lirePlan);
-  const accueil = useChargement(chargerAccueil);
-  const score = accueil.etat.phase === 'ok' ? accueil.etat.valeur.score : null;
+  // Le même score moyen que l'accueil et les statistiques : jamais le meilleur score ni le dernier test.
+  const moyen = useChargement(chargerScoreMoyen);
+  const score = moyen.etat.phase === 'ok' ? moyen.etat.valeur : null;
   const objectif = etat.phase === 'ok' ? (etat.valeur?.objectif ?? null) : null;
   return (
     <Carte>

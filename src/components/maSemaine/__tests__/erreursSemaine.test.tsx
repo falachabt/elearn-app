@@ -39,10 +39,17 @@ const monter = (reglage: 'clair' | 'sombre' = 'clair') =>
   render(<SafeAreaProvider initialMetrics={metriques}><ThemeProvider reglage={reglage}><ErreursSemaine /></ThemeProvider></SafeAreaProvider>);
 
 beforeEach(async () => {
+  // Date figée en octobre 2026 : les corrections du test sont datées de cette semaine (sinon le test dépend du jour).
+  jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'queueMicrotask'] });
+  jest.setSystemTime(new Date(2026, 9, 8, 12));
   jest.clearAllMocks();
   await AsyncStorage.clear();
   oublierCorrectionEnMemoire();
   mockParams = { semaine: '2026-10-05' };
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 describe('Mes erreurs de la semaine', () => {

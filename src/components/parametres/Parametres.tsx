@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Bell, Download, FileText, LogIn, LogOut, Trash2, UserPlus, Volume2, Wrench } from 'lucide-react-native';
+import { Bell, Download, FileText, Gauge, Languages, LogIn, LogOut, Trash2, UserPlus, Volume2, Wrench } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -164,7 +164,7 @@ export function Parametres() {
         <Groupe>
           <LigneGroupe icone={Volume2} titre={t('reglages.sons')} sousTitre={t('reglages.sonsDetail')} onPress={() => router.push('/parametres/sons')} />
           <LigneGroupe icone={Bell} titre={t('reglages.notifications')} sousTitre={t('reglages.notificationsDetail')} onPress={() => router.push('/parametres/notifications')} />
-          <LigneGroupe titre={t('reglages.mission')} valeur={t('reglages.missionValeur', { n: taille ?? TAILLE_DEFAUT })} onPress={() => setFeuille('rythme')} />
+          <LigneGroupe icone={Gauge} titre={t('reglages.mission')} valeur={t('reglages.missionValeur', { n: taille ?? TAILLE_DEFAUT })} onPress={() => setFeuille('rythme')} />
         </Groupe>
 
         <TitreSection texte={t('reglages.rappelsDonnees')} />
@@ -193,7 +193,7 @@ export function Parametres() {
           </BlocGroupe>
           <LigneGroupe icone={Download} titre={t('reglages.horsLigne')} sousTitre={t('reglages.horsLigneAide')} onPress={() => router.push('/hors-ligne')} />
           <LigneGroupe icone={FileText} titre={t('reglages.documents')} sousTitre={t('reglages.documentsAide')} onPress={() => router.push('/documents')} />
-          <LigneGroupe titre={t('reglages.langue')} valeur={NOM_LANGUE[langue]} onPress={() => setFeuille('langue')} />
+          <LigneGroupe icone={Languages} titre={t('reglages.langue')} valeur={NOM_LANGUE[langue]} onPress={() => setFeuille('langue')} />
         </Groupe>
         {pushDiag?.erreur ? <Banniere ton="info" titre={t('reglages.pushErreurPreview', { raison: pushDiag.erreur })} /> : null}
         {rappelRefuse ? <Banniere ton="info" titre={t('reglages.rappelRefuse')} /> : null}

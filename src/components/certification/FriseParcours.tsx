@@ -48,6 +48,7 @@ export function useFrise() {
         complet: t('certification.monPlan.type.test_complet'),
         quiz: t('certification.monPlan.type.quiz_lecon'),
         pratique: t('certification.monPlan.type.pratique'),
+        mots: t('certification.monPlan.motsLocal'),
       });
       if (complet) return complet;
       return planFriseLocale(planDeFormation(d.revision.notions, d.carnet, dateLocale, aujourdhui), dateLocale, aujourdhui, {

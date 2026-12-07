@@ -8,7 +8,6 @@ import { scoresSections, statutsDesQuestions } from '@/services/certification/bi
 import { obtenirReglages } from '@/services/certification/etat';
 import { construireDetail, enregistrerDetail } from '@/services/certification/detailTentative';
 import { scoreBorne } from '@/services/certification/listesTests';
-import { lancerAutreTest } from '@/services/certification/passerAutreTest';
 import { marquerEtapeFaite } from '@/services/certification/planFaites';
 import { effacerMini, lancerDefTest, lireMini, terminerMini, type EtatMini } from '@/services/certification/miniTest';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -131,13 +130,6 @@ export function BilanMini() {
       if (res.statut === 'demarre') router.replace('/certification/mini-test' as never);
       else if (res.statut === 'compte_requis') router.push('/compte/creer');
     };
-    const autre = async () => {
-      const res = await lancerAutreTest(etat.exam, def.kind);
-      if (res?.statut === 'ecran_lancement') router.replace({ pathname: '/certification/lancement-complet', params: { id: res.id, numero: String(res.numero) } } as never);
-      else if (res?.statut === 'demarre') router.replace('/certification/mini-test' as never);
-      else if (res?.statut === 'compte_requis') router.push('/compte/creer');
-      else await sortir(`/certification/liste-tests?kind=${def.kind}`);
-    };
     return (
       <Ecran piedBordure
         entete={<EnteteToeic titre={t('certification.bilanMini.entete')} />}
@@ -147,9 +139,8 @@ export function BilanMini() {
                 réponses, résultats) reste en place pour les allers-retours bilan ↔ revue. Il n'est effacé que
                 par les sorties définitives ci-dessous (sortir, ou un nouveau test lancé qui écrase l'état). */}
             {/* Maquette v34 : « Refaire pour améliorer ma note » est l'action verte, puis les sorties en blanc. */}
+            {/* Trois boutons au plus (retour de Benny, 5 décembre) : « Passer un autre test » et « Voir ma note » sont dans l'onglet Tests. */}
             <Bouton libelle={t('certification.tests.detail.refaire')} onPress={() => void refaire()} retour />
-            <Bouton variante="secondaire" libelle={t('certification.tests.detail.autre')} onPress={() => void autre()} />
-            <Bouton variante="secondaire" libelle={t('certification.tests.detail.voirNote')} onPress={() => void sortir('/certification/tentatives')} />
             <Bouton variante="secondaire" libelle={t('certification.bilanMini.revoir')} onPress={() => router.push('/certification/mini-revue' as never)} />
             <Bouton variante="secondaire" libelle={t('certification.tests.bilanDef.retour')} onPress={() => void sortir('/tests')} />
           </View>

@@ -62,7 +62,7 @@ export function LigneGroupe({ titre, sousTitre, icone: Icone, valeur, droite, da
   const { theme } = useTheme();
   const encre = danger ? theme.etat.erreurTexte : theme.texte.principal;
   const contenu = (pressee: boolean) => (
-    <View style={[styles.ligne, pressee && { backgroundColor: theme.fond.creux }]}>
+    <View style={[styles.ligne, sousTitre ? styles.ligneHaute : null, pressee && { backgroundColor: theme.fond.creux }]}>
       {Icone ? (
         <View style={[styles.icone, { borderColor: danger ? theme.etat.erreur : theme.bord.fort, backgroundColor: danger ? theme.etat.erreurDoux : theme.fond.creux }]}>
           <Icone size={18} strokeWidth={2} color={encre} />
@@ -72,8 +72,8 @@ export function LigneGroupe({ titre, sousTitre, icone: Icone, valeur, droite, da
         <Text style={[typo.texteFort, { color: encre }]}>{titre}</Text>
         {sousTitre ? <Text style={[typo.legende, { color: theme.texte.secondaire }]}>{sousTitre}</Text> : null}
       </View>
-      {valeur ? <Text style={[typo.petit, { color: theme.texte.secondaire }]}>{valeur}</Text> : null}
-      {droite ?? (onPress ? <ChevronRight size={20} strokeWidth={2} color={theme.texte.secondaire} /> : null)}
+      {valeur ? <Text style={[typo.petit, styles.centre, { color: theme.texte.secondaire }]}>{valeur}</Text> : null}
+      {droite ?? (onPress ? <ChevronRight size={20} strokeWidth={2} color={theme.texte.secondaire} style={styles.centre} /> : null)}
     </View>
   );
   if (!onPress) return <View testID={testID}>{contenu(false)}</View>;
@@ -97,6 +97,9 @@ const styles = StyleSheet.create({
   filet: { height: bord.fin, marginHorizontal: espace[5] },
   bloc: { paddingHorizontal: espace[5], paddingVertical: espace[4] },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: espace[4], minHeight: cibleMin + espace[3], paddingHorizontal: espace[5], paddingVertical: espace[4] },
+  // Ligne avec sous-titre : l'icône reste épinglée en haut (comme les cartes de liste), la valeur et le chevron restent centrés.
+  ligneHaute: { alignItems: 'flex-start' },
+  centre: { alignSelf: 'center' },
   icone: { width: 34, height: 34, borderRadius: rayon.s, borderWidth: bord.normal, alignItems: 'center', justifyContent: 'center' },
   textes: { flex: 1, gap: 2 },
 });

@@ -74,4 +74,16 @@ describe('completerPratiques', () => {
     expect(etapes.map((e) => e.type)).toEqual(['decouverte', 'pratique', 'mini_test']);
     expect(etapes[1]).toMatchObject({ uniteId: 'n1', titre: 'Pratique · Textes' });
   });
+
+  it('prévoit une séance de mots ratés les jours de leçons, quand le titre est donné', () => {
+    const notions = Array.from({ length: 6 }, (_, i) => notion(i));
+    const plan = planLocalComplet(notions, '2026-11-30', '2026-11-19', { ...T, mots: 'Mots à revoir' });
+    const jourLecons = plan!.jours[0]!;
+    const motsJour = jourLecons.etapes.filter((e) => e.uniteKind === 'words');
+    expect(motsJour).toHaveLength(1);
+    expect(motsJour[0]).toMatchObject({ type: 'rappel', titre: 'Mots à revoir', uniteId: null });
+    // Pas de séance de mots les jours sans leçon (repos, tests seuls).
+    const sansLecons = plan!.jours.find((j) => j.etapes.every((e) => e.uniteKind !== 'notion'));
+    if (sansLecons) expect(sansLecons.etapes.some((e) => e.uniteKind === 'words')).toBe(false);
+  });
 });
