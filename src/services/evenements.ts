@@ -18,6 +18,9 @@ export type Evenements = {
   promo_code_removed: { ecran: 'e1' | 'e2' };
   promo_code_unusable: { offre: 'week' | 'month' | 'contest' };
   web_app_banner_shown: { plateforme: 'android' | 'ios' | 'bureau' };
+  maj_store_proposee: { plateforme: 'android' | 'ios'; version_store: string };
+  maj_store_acceptee: { plateforme: 'android' | 'ios' };
+  maj_store_reportee: { plateforme: 'android' | 'ios' };
   web_app_banner_clicked: { magasin: 'play' | 'appstore' };
   web_app_banner_dismissed: Record<string, never>;
   payment_succeeded: { offre: 'week' | 'month' | 'contest'; pays: string };

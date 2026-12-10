@@ -35,6 +35,15 @@ Revue du 06/11/2026 (iPad Air 11-inch M3) : le plantage 2.1 est réglé (l'app s
 - **Ne pas réintroduire** de restauration branchée sur le compte Apple tant que les produits restent des consommables.
 - Avant la resoumission, audit complet des consignes applicables (pas seulement le motif cité), vérifié dans le code et par `npx expo prebuild --platform ios` : modes d'arrière-plan limités à `remote-notification`, textes de permission caméra/photos présents, ni micro ni pistage déclarés, manifeste de scènes présent, routes de paiement Mobile Money toutes fermées sur iOS (`paiementPossible()` + `Redirect`), Apple proposé partout où Google et Facebook le sont (4.8), suppression de compte dans l'app (5.1.1 v), mention ETS présente (5.2).
 
+## 1 quater. Rejet du build 24 (3.2.0, 9 décembre 2026) : 2.5.19, fonctions cachées
+
+Motif unique **2.5.19** : « the app contains hidden features... content switching capabilities that can change what the app displays ». Apple ne nomme pas la fonction. Audit du 10/12 (Benny puis agent) :
+
+- **Cause la plus probable** : le profil TOEIC entier (`src/app/certification`, carte « Je prépare le TOEIC » de l'accueil, barre d'onglets TOEIC) était derrière le drapeau PostHog `cert_profile_enabled`. Il était déjà dans la 3.1.1 approuvée, mais ouvert en France seulement (invisible du relecteur), puis ouvert à tous le 5/12. Le drapeau valait faux tant que PostHog n'avait pas répondu (premier lancement, hors ligne) : la section apparaissait après coup. C'est mot pour mot une « content switching capability ».
+- **Écartés par vérification** : aucune variable `EXPO_PUBLIC_APERCU` dans l'environnement EAS du build 24 (pages `(dev)` et Labo fermées sur le canal production) ; aucune ligne `changelogs` avec `obligatoire = true` ; aucun workflow ne publie d'OTA sur le canal production.
+- **Correctif** : profil TOEIC ouvert à tous, sans drapeau distant (`profilCertificationOuvert()` vaut toujours vrai, plus d'attente des drapeaux dans `certification/_layout.tsx`). Tests mis à jour.
+- **Règle** : plus aucun drapeau distant devant une section ou un parcours de l'app. Une nouvelle section arrive par une nouvelle version soumise aux stores, et la note de relecture décrit tout ce qui est dans le binaire.
+
 ## 2. Fait dans cette branche
 - Apple dans le parcours de sauvegarde du score invité (règle 4.8) et test.
 - `services/achatsIntegres.ts` : configuration RevenueCat, prix lus chez Apple, achat, attente de l'accès créé par le serveur. Tests Jest.

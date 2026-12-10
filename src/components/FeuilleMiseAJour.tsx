@@ -23,6 +23,9 @@ export type PropsMiseAJour = {
   obligatoire?: boolean;
   /** Notes de version dynamiques chargées depuis Supabase (B9-OTA). */
   changelog?: Changelog | null;
+  /** Titre et texte imposés (version du store sur iOS) ; prioritaires sur le changelog et les textes par défaut. */
+  titre?: string;
+  texte?: string;
   onInstaller: () => void;
   onPlusTard: () => void;
 };
@@ -47,14 +50,14 @@ function BarreTelechargement({ libelle }: { libelle: string }) {
 }
 
 /** Contenu commun à la feuille et à l'écran obligatoire : titre, texte, état, actions. */
-function Contenu({ etat, obligatoire, changelog, onInstaller, onPlusTard }: PropsMiseAJour) {
+function Contenu({ etat, obligatoire, changelog, titre, texte, onInstaller, onPlusTard }: PropsMiseAJour) {
   const { theme } = useTheme();
   const { t, langue } = useTraduction();
   const occupe = etat === 'telechargement' || etat === 'prete';
 
   const notes = changelog ? textesChangelog(changelog, (langue === 'en' ? 'en' : 'fr')) : null;
-  const titreAffiche = notes?.titre || (obligatoire ? t('miseAJour.obligatoireTitre') : t('miseAJour.titre'));
-  const texteAffiche = notes?.contenu || (obligatoire ? t('miseAJour.obligatoireTexte') : t('miseAJour.texte'));
+  const titreAffiche = titre || notes?.titre || (obligatoire ? t('miseAJour.obligatoireTitre') : t('miseAJour.titre'));
+  const texteAffiche = texte || notes?.contenu || (obligatoire ? t('miseAJour.obligatoireTexte') : t('miseAJour.texte'));
 
   return (
     <View style={styles.contenu}>
@@ -102,13 +105,13 @@ function EcranObligatoire(props: PropsMiseAJour) {
 }
 
 /** Feuille « mise à jour disponible » (bottom sheet) ; plein écran sans « Plus tard » si `obligatoire`. */
-export function FeuilleMiseAJour({ etat, obligatoire = false, changelog, onInstaller, onPlusTard }: PropsMiseAJour) {
+export function FeuilleMiseAJour({ etat, obligatoire = false, changelog, titre, texte, onInstaller, onPlusTard }: PropsMiseAJour) {
   const { theme } = useTheme();
   const { top, bottom } = useSafeAreaInsets();
   const feuille = useRef<BottomSheet>(null);
 
   if (etat === 'aucune') return null;
-  if (obligatoire) return <EcranObligatoire etat={etat} obligatoire changelog={changelog} onInstaller={onInstaller} onPlusTard={onPlusTard} />;
+  if (obligatoire) return <EcranObligatoire etat={etat} obligatoire changelog={changelog} titre={titre} texte={texte} onInstaller={onInstaller} onPlusTard={onPlusTard} />;
 
   const fermable = etat === 'disponible' || etat === 'erreur';
   return (
@@ -126,7 +129,7 @@ export function FeuilleMiseAJour({ etat, obligatoire = false, changelog, onInsta
       backgroundStyle={{ backgroundColor: theme.fond.surface, borderColor: theme.bord.fort, borderWidth: bord.normal, borderRadius: rayon.l }}
     >
       <BottomSheetView style={{ paddingBottom: bottom + espace[5], paddingHorizontal: espace[5] }}>
-        <Contenu etat={etat} changelog={changelog} onInstaller={onInstaller} onPlusTard={() => feuille.current?.close()} />
+        <Contenu etat={etat} changelog={changelog} titre={titre} texte={texte} onInstaller={onInstaller} onPlusTard={() => feuille.current?.close()} />
       </BottomSheetView>
     </BottomSheet>
   );

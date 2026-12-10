@@ -35,6 +35,13 @@ describe('FeuilleMiseAJour', () => {
     expect(screen.getByRole('button', { name: textes.miseAJour.plusTard })).toBeTruthy();
   });
 
+  it('nouvelle version du store : titre et texte imposés, prioritaires sur le changelog', async () => {
+    await rendre({ titre: fr.miseAJour.storeTitre, texte: fr.miseAJour.storeTexte });
+    expect(screen.getByText(fr.miseAJour.storeTitre)).toBeTruthy();
+    expect(screen.getByText(fr.miseAJour.storeTexte)).toBeTruthy();
+    expect(screen.queryByText(fr.miseAJour.titre)).toBeNull();
+  });
+
   it('téléchargement : barre de progression, pas de boutons', async () => {
     await rendre({ etat: 'telechargement' });
     expect(screen.getByRole('progressbar')).toBeTruthy();

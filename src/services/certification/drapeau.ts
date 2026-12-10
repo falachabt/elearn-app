@@ -1,12 +1,12 @@
-import { drapeauActif } from '../analytics';
-
-export const DRAPEAU_PROFIL_CERT = 'cert_profile_enabled';
-
 /**
- * Le profil certification est-il ouvert ? Derrière le drapeau PostHog `cert_profile_enabled` (R-09). Un essai local peut
- * le forcer (`EXPO_PUBLIC_CERT_PROFILE=1`, ou le mode démo en développement) ; jamais en production sans le drapeau.
+ * Le profil certification (TOEIC) est-il ouvert ? Toujours, depuis le 10 décembre 2026.
+ *
+ * Il était derrière le drapeau PostHog `cert_profile_enabled` (R-09), d'abord ouvert en France seulement. Apple a refusé
+ * la 3.2.0 iOS au titre de la règle 2.5.19 (fonctions cachées, « content switching ») : une section entière qui
+ * apparaît ou disparaît selon un serveur, le pays ou l'arrivée des drapeaux est exactement ce que la règle vise. Le
+ * profil fait désormais partie de l'app pour tout le monde, sans interrupteur distant. Ne pas remettre de drapeau
+ * distant devant une section de l'app : une nouvelle section passe par une nouvelle version soumise aux stores.
  */
 export function profilCertificationOuvert(): boolean {
-  const force = __DEV__ && (process.env.EXPO_PUBLIC_CERT_PROFILE === '1' || process.env.EXPO_PUBLIC_CERT_DEMO === '1');
-  return drapeauActif(DRAPEAU_PROFIL_CERT, force);
+  return true;
 }

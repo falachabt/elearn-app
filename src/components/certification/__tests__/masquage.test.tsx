@@ -1,22 +1,15 @@
-import { act, screen } from '@testing-library/react-native';
+import { screen } from '@testing-library/react-native';
 
 import LayoutCertification from '@/app/certification/_layout';
 import { drapeauActif } from '@/services/analytics';
-import { DRAPEAU_PROFIL_CERT, profilCertificationOuvert } from '@/services/certification/drapeau';
+import { profilCertificationOuvert } from '@/services/certification/drapeau';
 
 import { monter } from './harnais';
 
-// Le drapeau PostHog pilote tout le profil : l'arbre certification ne s'affiche qu'à drapeau ouvert.
-let mockOuvert = false;
-let mockRappel: (() => void) | null = null;
+// Refus Apple 2.5.19 (9 décembre 2026) : le profil certification ne dépend plus d'aucun drapeau distant.
 jest.mock('@/services/analytics', () => ({
   drapeauActif: jest.fn(() => false),
-  ecouterDrapeaux: jest.fn((rappel: () => void) => {
-    mockRappel = rappel;
-    return () => {
-      mockRappel = null;
-    };
-  }),
+  ecouterDrapeaux: jest.fn(() => () => {}),
   suivre: jest.fn(), definirProprietesUtilisateur: jest.fn(),
 }));
 jest.mock('expo-router', () => ({
@@ -29,47 +22,19 @@ jest.mock('expo-router', () => ({
     return <T>pile certification</T>;
   },
 }));
-jest.mock('@/components/certification/useProfilCertification', () => ({
-  useProfilCertification: () => mockOuvert,
-}));
 
-const drapeau = drapeauActif as jest.Mock;
+beforeEach(() => jest.clearAllMocks());
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  mockOuvert = false;
-  mockRappel = null;
-  drapeau.mockImplementation(() => false);
-});
-
-describe('Masquage du profil certification', () => {
-  it('drapeau fermé : profilCertificationOuvert est faux et lit le bon drapeau', async () => {
-    expect(profilCertificationOuvert()).toBe(false);
-    expect(drapeau).toHaveBeenCalledWith(DRAPEAU_PROFIL_CERT, false);
-  });
-
-  it('drapeau ouvert : profilCertificationOuvert est vrai', async () => {
-    drapeau.mockImplementation(() => true);
+describe('Profil certification ouvert à tous (sans drapeau distant)', () => {
+  it('profilCertificationOuvert est vrai sans consulter PostHog', () => {
     expect(profilCertificationOuvert()).toBe(true);
+    expect(drapeauActif).not.toHaveBeenCalled();
   });
 
-  it('drapeau fermé, drapeaux chargés : un lien direct renvoie à l’accueil', async () => {
-    await monter(<LayoutCertification />);
-    await act(async () => mockRappel?.());
-    expect(screen.getByText('redirection /')).toBeTruthy();
-    expect(screen.queryByText('pile certification')).toBeNull();
-  });
-
-  it('drapeau fermé, drapeaux pas encore reçus : écran vide, pas de redirection au démarrage', async () => {
-    await monter(<LayoutCertification />);
-    expect(screen.queryByText('redirection /')).toBeNull();
-    expect(screen.queryByText('pile certification')).toBeNull();
-  });
-
-  it('drapeau ouvert : l’arbre certification s’affiche sans redirection', async () => {
-    mockOuvert = true;
+  it('l’arbre certification s’affiche tout de suite, sans attente ni redirection', async () => {
     await monter(<LayoutCertification />);
     expect(screen.getByText('pile certification')).toBeTruthy();
     expect(screen.queryByText(/redirection/)).toBeNull();
+    expect(drapeauActif).not.toHaveBeenCalled();
   });
 });
