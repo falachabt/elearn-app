@@ -72,10 +72,10 @@ describe('A1 · Bienvenue', () => {
     expect(screen.getByText(fr.bienvenue.titre)).toBeTruthy();
     expect(screen.queryByText('2x + 3 = 11')).toBeNull();
   });
-  it('AC-A1-3 : drapeau faux, deux profils seulement', async () => {
+  it('AC-A1-3 : les trois profils, même si PostHog répond faux (plus de drapeau distant, refus Apple 2.5.19)', async () => {
     mockDrapeau = false;
     await monter(<Bienvenue />);
-    expect(screen.queryByText(fr.bienvenue.toeic)).toBeNull();
+    expect(screen.getByText(fr.bienvenue.toeic)).toBeTruthy();
     expect(screen.getByText(fr.bienvenue.eleve)).toBeTruthy();
     expect(screen.getByText(fr.bienvenue.concours)).toBeTruthy();
   });
