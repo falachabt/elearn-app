@@ -115,6 +115,7 @@ Le skill `.claude/skills/caveman` réduit la consommation de tokens. Il s'appliq
 
 ## 19. App Store (iOS)
 - Plan et règles Apple : **docs/app-store.md**. Sur iOS, aucune mention d'Android ni de paiement externe (Mobile Money, pawaPay) ; partout où Google est proposé pour se connecter, Apple l'est aussi (règle 4.8). Achats iOS via RevenueCat.
+- **Aucun drapeau distant (PostHog ou autre) ne montre ou ne cache une section de l'app** : refus 2.5.19 du 9 décembre 2026 (fonctions cachées). Une nouvelle section arrive par une version soumise aux stores. Voir docs/app-store.md, 1 quater.
 
 ## 20. Analytics PostHog (13 octobre 2026)
 - Dictionnaire, propriétés, identité, vie privée et plan d'entrepôt : **docs/analytics/**. Tout évènement passe par `suivre()` (`src/services/analytics.ts`) et par le type `Evenements` (`src/services/evenements.ts`) ; ajouter l'évènement au type **et** à `docs/analytics/dictionnaire-evenements.md`.

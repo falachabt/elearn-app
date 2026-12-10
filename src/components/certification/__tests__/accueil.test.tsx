@@ -257,15 +257,15 @@ describe('Bascule des onglets selon le profil', () => {
     return <Text>{v === null ? 'inconnu' : v ? 'toeic' : 'classique'}</Text>;
   }
 
-  it('toeic quand le drapeau est ouvert et le profil terminé', async () => {
+  it('toeic quand le profil est terminé', async () => {
     await monter(<Sonde />);
     expect(await screen.findByText('toeic')).toBeTruthy();
   });
 
-  it('classique quand le drapeau est fermé', async () => {
+  it('toeic même si PostHog répond faux : plus de drapeau distant (refus Apple 2.5.19)', async () => {
     mockDrapeau = false;
     await monter(<Sonde />);
-    expect(await screen.findByText('classique')).toBeTruthy();
+    expect(await screen.findByText('toeic')).toBeTruthy();
   });
 
   it('TOEIC dès l’arrivée (objectif et temps), même sans diagnostic terminé', async () => {

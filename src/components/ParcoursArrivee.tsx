@@ -93,7 +93,7 @@ function PastilleProfil({ children }: { children: ReactNode }) {
 export function Bienvenue() {
   const { t } = useTraduction();
   const { theme } = useTheme();
-  // Troisième carte derrière le drapeau PostHog `cert_profile_enabled` (R-09) : faux, l'écran est identique à avant.
+  // Troisième carte (profil TOEIC) : toujours affichée depuis le refus Apple 2.5.19, plus de drapeau distant.
   const certification = useProfilCertification();
   return (
     <Ecran>
